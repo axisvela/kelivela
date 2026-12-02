@@ -8,15 +8,17 @@ differences stay in this service rather than being reimplemented per language.
 
 ## Status
 
-S1-A test slice only. The repository now contains an HTTP handler and core
+S1-A plus partial S1-B test slice. `backend/` contains an HTTP handler and core
 service for authentication, Sandbox create/get/attach/close, command
-submit/get, client-visible idempotency and state transitions. Tests use an
-in-memory store and a deterministic, non-isolating test provider.
+submit/get/cancel, stop confirmation, expiry rejection, client-visible
+idempotency and state transitions. Tests use an in-memory store and a
+deterministic, non-isolating test provider. `backend/facade` is the Go
+integration boundary for the enterprise repository.
 
 Not implemented: production binary, PostgreSQL persistence, restart recovery,
-files, cancellation, expiry worker, real provider adapters, SDKs, or release
-artifacts. The public contract in `kelivela-open` remains draft. It is licensed
-under AGPL-3.0-only.
+files, background expiry worker, full claim arbitration, real provider
+adapters, SDKs, or release artifacts. The public contract in `kelivela-open`
+remains draft. It is licensed under AGPL-3.0-only.
 
 ## Scope
 
@@ -35,7 +37,21 @@ Not owned here:
 - identity issuance or cross-product authorization grants;
 - workflow engines, physical execution, or the PRAXOVELA desktop product.
 
+## Repository Layout
+
+```text
+backend/      Go module: API, core service, providers, facade, migrations
+frontend/     Future operator console; no UI in S1-A
+docs/         Public usage and integration docs
+```
+
+The enterprise repository has its own `backend/` module and imports
+`github.com/axisvela/kelivela/backend/facade` as a Go module. It does not call
+the public HTTP API to compose enterprise security, audit, quota or operations.
+
 ## Development
+
+Run from `backend/`:
 
 ```sh
 go test ./... -count=1
@@ -50,7 +66,7 @@ capability denial, close rejection for unresolved operations, unknown
 execution, and nonzero exit results. The test provider does not provide
 isolation or a production runtime.
 
-There is no `cmd/kelivela` server yet. Adding one requires PostgreSQL,
+There is no `backend/cmd/kelivela` server yet. Adding one requires PostgreSQL,
 authentication, provider configuration and fail-closed startup from S2.
 
 ## Repository Model

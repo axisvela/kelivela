@@ -4,13 +4,17 @@ Guidance for coding agents working in KELIVELA.
 
 ## Status
 
-S1-A test slice. Go packages provide an HTTP handler, in-memory orchestration
-and a deterministic test provider. There is no production binary, durable
-store, files, cancellation, expiry worker, or real provider adapter.
+S1-A plus partial S1-B test slice. Go packages provide an HTTP handler,
+in-memory orchestration, cancellation/stop confirmation, expiry rejection and a
+deterministic test provider. There is no production binary, durable store,
+files, background expiry worker, full claim arbitration, or real provider
+adapter.
 
 ## Repository Rules
 
 - Keep the base service independently runnable without the enterprise repository.
+- Keep backend code under `backend/`; the Go module is `github.com/axisvela/kelivela/backend`.
+- Expose stable Go integration only through `backend/facade`; EE must not import `internal/`.
 - Own provider adapters and provider credentials in this service, not in SDKs.
 - Never let model output select provider endpoints, credentials, templates,
   resource ownership, or authorization decisions.
@@ -25,8 +29,8 @@ store, files, cancellation, expiry worker, or real provider adapter.
 
 ## Validation
 
-Run `go test ./... -count=1`, `go test -race ./... -count=1`, `go vet ./...`
-and `go build ./...`. CI runs the same on Linux. Add focused tests with every
+From `backend/`, run `go test ./... -count=1`, `go test -race ./... -count=1`,
+`go vet ./...` and `go build ./...`. CI runs the same on Linux. Add focused tests with every
 exported interface, lifecycle transition, persistence path and provider
 adapter. The current tests do not prove isolation, persistence, crash recovery,
 file containment, cancellation or live-provider compatibility.

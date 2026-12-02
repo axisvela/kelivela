@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/axisvela/kelivela/internal/model"
-	"github.com/axisvela/kelivela/internal/provider"
-	"github.com/axisvela/kelivela/internal/store"
+	"github.com/axisvela/kelivela/backend/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/provider"
+	"github.com/axisvela/kelivela/backend/internal/store"
 )
 
 type Service struct {
@@ -41,7 +41,7 @@ func (s *Service) Info() model.Info {
 		ProtocolVersion: model.ProtocolVersion,
 		Capabilities: []string{
 			"sandbox.create", "sandbox.attach", "sandbox.close",
-			"operations.get", "commands.execute",
+			"operations.get", "operations.cancel", "commands.execute",
 		},
 	}
 }
@@ -181,6 +181,7 @@ func (s *Service) GetSandbox(_ context.Context, p model.Principal, sandboxID str
 	if err != nil {
 		return model.Sandbox{}, err
 	}
+	s.expireLocked(current)
 	return model.CloneSandbox(*current), nil
 }
 
@@ -191,6 +192,7 @@ func (s *Service) AttachSandbox(_ context.Context, p model.Principal, sandboxID 
 	if err != nil {
 		return model.Sandbox{}, err
 	}
+	s.expireLocked(current)
 	if current.State != model.SandboxReady {
 		return model.Sandbox{}, model.NewError(model.CodeConflict, "sandbox is %s", current.State)
 	}
@@ -227,6 +229,7 @@ func (s *Service) Close(_ context.Context, p model.Principal, sandboxID, key str
 		s.mu.Unlock()
 		return model.Sandbox{}, false, err
 	}
+	s.expireLocked(current)
 	switch current.State {
 	case model.SandboxClosed:
 		s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "sandbox", ResourceID: current.ID}
@@ -241,13 +244,16 @@ func (s *Service) Close(_ context.Context, p model.Principal, sandboxID, key str
 	case model.SandboxCreating:
 		s.mu.Unlock()
 		return model.Sandbox{}, false, model.NewError(model.CodeConflict, "sandbox is still being created")
-	default:
+	case model.SandboxReady, model.SandboxExpired:
 		for _, op := range s.store.Operations {
 			if op.SandboxID == sandboxID && op.State.Unresolved() {
 				s.mu.Unlock()
 				return model.Sandbox{}, false, model.NewError(model.CodeConflict, "sandbox has unresolved operations")
 			}
 		}
+	default:
+		s.mu.Unlock()
+		return model.Sandbox{}, false, model.NewError(model.CodeConflict, "sandbox is %s", current.State)
 	}
 	current.State = model.SandboxClosing
 	current.Revision++
@@ -305,6 +311,7 @@ func (s *Service) Submit(_ context.Context, p model.Principal, sandboxID, key st
 	if err != nil {
 		return model.Operation{}, false, err
 	}
+	s.expireLocked(current)
 	timeout := req.TimeoutMS
 	if timeout == 0 {
 		timeout = current.Limits.CommandTimeoutMS

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/axisvela/kelivela/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/model"
 )
 
 type CreateRequest struct {
@@ -39,6 +39,19 @@ type ExecResult struct {
 	Truncated bool
 }
 
+type StopRequest struct {
+	SandboxID      string
+	ProviderID     string
+	OperationID    string
+	ExecutionToken string
+	StopToken      string
+}
+
+type StopResult struct {
+	Confirmed bool
+	Evidence  string
+}
+
 type DestroyRequest struct {
 	SandboxID    string
 	ProviderID   string
@@ -52,6 +65,7 @@ type Lifecycle interface {
 
 type Executor interface {
 	Execute(ctx context.Context, req ExecRequest) (ExecResult, error)
+	Stop(ctx context.Context, req StopRequest) (StopResult, error)
 }
 
 type Provider interface {

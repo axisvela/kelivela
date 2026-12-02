@@ -1,7 +1,7 @@
 package store
 
 import (
-	"github.com/axisvela/kelivela/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/model"
 )
 
 type IdempotencyRecord struct {

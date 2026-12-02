@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/axisvela/kelivela/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/model"
 )
 
 type errorBody struct {

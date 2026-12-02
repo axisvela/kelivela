@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/axisvela/kelivela/internal/model"
-	"github.com/axisvela/kelivela/internal/testprovider"
+	"github.com/axisvela/kelivela/backend/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/testprovider"
 )
 
 var principal = model.Principal{Tenant: "tenant", Subject: "alice"}
@@ -232,5 +232,123 @@ func TestCloseIdempotencyBindsTarget(t *testing.T) {
 	}
 	if ref.Destroys() != 1 {
 		t.Fatalf("destroy calls = %d, want 1", ref.Destroys())
+	}
+}
+
+func TestCancelRunningOperation(t *testing.T) {
+	service, ref := newService(t)
+	gate := make(chan struct{})
+	started := ref.GateExecution(gate)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	op, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"sleep"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	canceled, err := service.Cancel(context.Background(), principal, op.ID, "cancel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canceled.State != model.OperationCanceled || canceled.StopEvidence != "provider_confirmed" {
+		t.Fatalf("canceled = %#v", canceled)
+	}
+	close(gate)
+	service.Wait()
+	final, err := service.GetOperation(context.Background(), principal, op.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.State != model.OperationCanceled {
+		t.Fatalf("final = %#v", final)
+	}
+	if ref.Stops() != 1 {
+		t.Fatalf("stops = %d, want 1", ref.Stops())
+	}
+}
+
+func TestCancelUnconfirmedStopIsUnknown(t *testing.T) {
+	service, ref := newService(t)
+	ref.SetStopConfirmed(false)
+	gate := make(chan struct{})
+	started := ref.GateExecution(gate)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	op, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"sleep"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	unknown, err := service.Cancel(context.Background(), principal, op.ID, "cancel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unknown.State != model.OperationOutcomeUnknown {
+		t.Fatalf("unknown = %#v", unknown)
+	}
+	close(gate)
+	service.Wait()
+	if _, _, err := service.Close(context.Background(), principal, sandbox.ID, "close"); err == nil {
+		t.Fatal("close succeeded with unknown operation")
+	}
+}
+
+func TestCancelTerminalOperationDoesNotCallStop(t *testing.T) {
+	service, ref := newService(t)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	op, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"echo", "done"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.Wait()
+	final := waitOperation(t, service, op.ID)
+	if final.State != model.OperationSucceeded {
+		t.Fatalf("final = %#v", final)
+	}
+	again, err := service.Cancel(context.Background(), principal, op.ID, "cancel-late")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.State != model.OperationSucceeded || ref.Stops() != 0 {
+		t.Fatalf("again = %#v stops=%d", again, ref.Stops())
+	}
+}
+
+func TestExpiredSandboxRejectsCommandsAndCanClose(t *testing.T) {
+	service, ref := newService(t)
+	now := time.Now().UTC()
+	service.now = func() time.Time { return now }
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	now = now.Add(61 * time.Second)
+	if got := service.ExpireDue(); got != 1 {
+		t.Fatalf("expired = %d, want 1", got)
+	}
+	if _, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"echo"}}); err == nil {
+		t.Fatal("expired sandbox accepted command")
+	}
+	if _, _, err := service.Close(context.Background(), principal, sandbox.ID, "close"); err != nil {
+		t.Fatal(err)
+	}
+	service.Wait()
+	final, err := service.GetSandbox(context.Background(), principal, sandbox.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.State != model.SandboxClosed || ref.Destroys() != 1 {
+		t.Fatalf("final = %#v destroys=%d", final, ref.Destroys())
 	}
 }

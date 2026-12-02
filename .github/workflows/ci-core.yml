@@ -34,10 +34,14 @@ jobs:
         with:
           go-version: "1.25.0"
       - name: Test
+        working-directory: backend
         run: go test ./... -count=1 -timeout=120s
       - name: Race test
+        working-directory: backend
         run: go test -race ./... -count=1 -timeout=180s
       - name: Vet
+        working-directory: backend
         run: go vet ./...
       - name: Build
+        working-directory: backend
         run: go build ./...

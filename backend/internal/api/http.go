@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"sync/atomic"
 
-	"github.com/axisvela/kelivela/internal/core"
-	"github.com/axisvela/kelivela/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/core"
+	"github.com/axisvela/kelivela/backend/internal/model"
 )
 
 const maxRequestBytes = 8 << 20
@@ -36,6 +36,7 @@ func New(service *core.Service, auth Authenticator) http.Handler {
 	mux.HandleFunc("POST /sandbox/v1/sandboxes/{sandboxId}/close", server.wrap(true, server.closeSandbox))
 	mux.HandleFunc("POST /sandbox/v1/sandboxes/{sandboxId}/operations", server.wrap(true, server.submitOperation))
 	mux.HandleFunc("GET /sandbox/v1/operations/{operationId}", server.wrap(true, server.getOperation))
+	mux.HandleFunc("POST /sandbox/v1/operations/{operationId}/cancel", server.wrap(true, server.cancelOperation))
 	return mux
 }
 
@@ -166,6 +167,20 @@ func (s *Server) getOperation(w http.ResponseWriter, r *http.Request, ctx reques
 		return
 	}
 	op, err := s.service.GetOperation(r.Context(), ctx.principal, id)
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, op)
+}
+
+func (s *Server) cancelOperation(w http.ResponseWriter, r *http.Request, ctx requestContext) {
+	id, err := pathID(r.PathValue("operationId"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	op, err := s.service.Cancel(r.Context(), ctx.principal, id, r.Header.Get("Idempotency-Key"))
 	if err != nil {
 		writeError(w, ctx.requestID, err)
 		return

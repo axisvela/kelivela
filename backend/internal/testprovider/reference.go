@@ -7,8 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/axisvela/kelivela/internal/model"
-	"github.com/axisvela/kelivela/internal/provider"
+	"github.com/axisvela/kelivela/backend/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/provider"
 )
 
 type Reference struct {
@@ -16,6 +16,8 @@ type Reference struct {
 	creates     atomic.Int64
 	executions  atomic.Int64
 	destroys    atomic.Int64
+	stops       atomic.Int64
+	confirmStop *bool
 	failCreate  error
 	failExecute error
 	exitCode    int
@@ -107,4 +109,25 @@ func (r *Reference) Controls() model.Controls {
 
 func (r *Reference) String() string {
 	return fmt.Sprintf("reference(creates=%d,executions=%d,destroys=%d)", r.Creates(), r.Executions(), r.Destroys())
+}
+
+func (r *Reference) SetStopConfirmed(confirmed bool) {
+	r.mu.Lock()
+	r.confirmStop = &confirmed
+	r.mu.Unlock()
+}
+
+func (r *Reference) Stop(_ context.Context, _ provider.StopRequest) (provider.StopResult, error) {
+	r.mu.Lock()
+	confirmed := true
+	if r.confirmStop != nil {
+		confirmed = *r.confirmStop
+	}
+	r.mu.Unlock()
+	r.stops.Add(1)
+	return provider.StopResult{Confirmed: confirmed, Evidence: "provider_confirmed"}, nil
+}
+
+func (r *Reference) Stops() int64 {
+	return r.stops.Load()
 }

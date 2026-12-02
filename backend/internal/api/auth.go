@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/axisvela/kelivela/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/model"
 )
 
 var errUnauthenticated = errors.New("unauthenticated")

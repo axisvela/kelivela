@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/axisvela/kelivela/internal/core"
-	"github.com/axisvela/kelivela/internal/model"
-	"github.com/axisvela/kelivela/internal/testprovider"
+	"github.com/axisvela/kelivela/backend/internal/core"
+	"github.com/axisvela/kelivela/backend/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/testprovider"
 )
 
 type fixture struct {
@@ -272,5 +272,25 @@ func TestInvalidRequests(t *testing.T) {
 	resp, _ = request(t, http.MethodPost, f.server.URL+"/sandbox/v1/sandboxes", "alice-token", "bad-version", bad)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("mutable version status = %d", resp.StatusCode)
+	}
+}
+
+func TestCancelCompletedOperationEndpoint(t *testing.T) {
+	f := newFixture(t)
+	sandbox := f.create(t, "create")
+	f.waitSandbox(t, sandbox.ID)
+	resp, body := request(t, http.MethodPost, f.server.URL+"/sandbox/v1/sandboxes/"+sandbox.ID+"/operations", "alice-token", "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"echo", "done"}})
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("submit status = %d body=%s", resp.StatusCode, body)
+	}
+	op := decode[model.Operation](t, body)
+	f.waitOperation(t, op.ID)
+	resp, body = request(t, http.MethodPost, f.server.URL+"/sandbox/v1/operations/"+op.ID+"/cancel", "alice-token", "cancel-late", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("cancel status = %d body=%s", resp.StatusCode, body)
+	}
+	canceled := decode[model.Operation](t, body)
+	if canceled.State != model.OperationSucceeded {
+		t.Fatalf("canceled = %#v", canceled)
 	}
 }

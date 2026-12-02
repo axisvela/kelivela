@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/axisvela/kelivela/internal/model"
+	"github.com/axisvela/kelivela/backend/internal/model"
 )
 
 var supportedCapabilities = map[string]bool{
