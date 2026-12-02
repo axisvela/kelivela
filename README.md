@@ -20,7 +20,9 @@ A PostgreSQL schema and durable store round-trip foundation now exist under
 `backend/migrations` and `backend/internal/store`. Startup recovery loads a
 snapshot and conservatively marks transient state unknown. Create, submit,
 close, cancel, execution, and expiry persist before publishing success; a
-failed write returns an error without publishing the transition. Not implemented:
+failed write returns an error without publishing the transition. A restart test
+covers provider success followed by terminal-result write failure, recovering
+unknown without re-execution. Not implemented:
 production binary, production scheduler wiring, real process-restart fault
 injection, files, high-volume/multi-instance stress, real provider adapters,
 SDKs, or release artifacts. The public contract in `kelivela-open` remains

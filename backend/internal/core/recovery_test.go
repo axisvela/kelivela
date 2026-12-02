@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 )
 
 type memoryBackend struct {
+	mu       sync.Mutex
 	snapshot store.Snapshot
 	saves    []store.Snapshot
 	loadErr  error
@@ -19,18 +21,79 @@ type memoryBackend struct {
 }
 
 func (m *memoryBackend) Load(context.Context) (store.Snapshot, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.loadErr != nil {
 		return store.Snapshot{}, m.loadErr
 	}
-	return m.snapshot, nil
+	return cloneSnapshot(m.snapshot), nil
 }
 
 func (m *memoryBackend) Save(_ context.Context, snapshot store.Snapshot) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.saveErr != nil {
 		return m.saveErr
 	}
-	m.saves = append(m.saves, snapshot)
+	m.saves = append(m.saves, cloneSnapshot(snapshot))
+	for _, sandbox := range snapshot.Sandboxes {
+		replaced := false
+		for i := range m.snapshot.Sandboxes {
+			if m.snapshot.Sandboxes[i].ID == sandbox.ID {
+				m.snapshot.Sandboxes[i] = sandbox
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			m.snapshot.Sandboxes = append(m.snapshot.Sandboxes, sandbox)
+		}
+	}
+	for _, operation := range snapshot.Operations {
+		replaced := false
+		for i := range m.snapshot.Operations {
+			if m.snapshot.Operations[i].ID == operation.ID {
+				m.snapshot.Operations[i] = operation
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			m.snapshot.Operations = append(m.snapshot.Operations, operation)
+		}
+	}
+	for _, record := range snapshot.Idempotency {
+		replaced := false
+		for i := range m.snapshot.Idempotency {
+			if m.snapshot.Idempotency[i].Tenant == record.Tenant &&
+				m.snapshot.Idempotency[i].Subject == record.Subject &&
+				m.snapshot.Idempotency[i].Action == record.Action &&
+				m.snapshot.Idempotency[i].Key == record.Key {
+				m.snapshot.Idempotency[i] = record
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			m.snapshot.Idempotency = append(m.snapshot.Idempotency, record)
+		}
+	}
 	return nil
+}
+
+func cloneSnapshot(snapshot store.Snapshot) store.Snapshot {
+	out := store.Snapshot{
+		Sandboxes:   make([]model.Sandbox, len(snapshot.Sandboxes)),
+		Operations:  make([]model.Operation, len(snapshot.Operations)),
+		Idempotency: append([]store.Idempotency(nil), snapshot.Idempotency...),
+	}
+	for i, sandbox := range snapshot.Sandboxes {
+		out.Sandboxes[i] = model.CloneSandbox(sandbox)
+	}
+	for i, operation := range snapshot.Operations {
+		out.Operations[i] = model.CloneOperation(operation)
+	}
+	return out
 }
 
 func TestRecoveryMarksTransientStateUnknown(t *testing.T) {
@@ -101,5 +164,54 @@ func TestRecoveryLoadFailure(t *testing.T) {
 	_, err := NewWithBackend(context.Background(), &testprovider.Reference{}, nil, &memoryBackend{loadErr: errors.New("db down")})
 	if err == nil {
 		t.Fatal("expected load failure")
+	}
+}
+
+func (m *memoryBackend) setSaveErr(err error) {
+	m.mu.Lock()
+	m.saveErr = err
+	m.mu.Unlock()
+}
+
+func TestProviderSucceededButTerminalWriteFailedRecoversUnknown(t *testing.T) {
+	service, ref, backend := newDurableTest(t)
+	gate := make(chan struct{})
+	started := ref.GateExecution(gate)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	op, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{
+		Kind: "command", Argv: []string{"echo"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	backend.setSaveErr(errors.New("db down"))
+	close(gate)
+	service.Wait()
+	current, err := service.GetOperation(context.Background(), principal, op.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.State != model.OperationRunning {
+		t.Fatalf("old service state = %s", current.State)
+	}
+	backend.setSaveErr(nil)
+	recovered, err := NewWithBackend(context.Background(), ref, referenceTemplates(), backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := recovered.GetOperation(context.Background(), principal, op.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.State != model.OperationOutcomeUnknown || after.Error == nil {
+		t.Fatalf("recovered = %#v", after)
+	}
+	if ref.Executions() != 1 {
+		t.Fatalf("executions = %d, want 1", ref.Executions())
 	}
 }

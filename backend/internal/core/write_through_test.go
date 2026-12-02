@@ -14,15 +14,7 @@ func newDurableTest(t *testing.T) (*Service, *testprovider.Reference, *memoryBac
 	t.Helper()
 	ref := &testprovider.Reference{}
 	backend := &memoryBackend{}
-	service, err := NewWithBackend(context.Background(), ref, []model.Template{{
-		ID: "reference", Version: "1",
-		Controls: model.Controls{Network: "deny", Isolation: "none"},
-		Capabilities: map[string]bool{
-			"files.read": true, "files.write": true, "files.versioned_write": true,
-			"commands.execute": true, "operations.cancel": true,
-		},
-		Limits: model.Limits{MaxFileBytes: 4096, MaxOutputBytes: 4096, CommandTimeoutMS: 5000},
-	}}, backend)
+	service, err := NewWithBackend(context.Background(), ref, referenceTemplates(), backend)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,4 +120,16 @@ func TestWorkerTerminalPersistenceFailureDoesNotPublishResult(t *testing.T) {
 	if current.State != model.OperationRunning {
 		t.Fatalf("terminal result published after persistence failure: %s", current.State)
 	}
+}
+
+func referenceTemplates() []model.Template {
+	return []model.Template{{
+		ID: "reference", Version: "1",
+		Controls: model.Controls{Network: "deny", Isolation: "none"},
+		Capabilities: map[string]bool{
+			"files.read": true, "files.write": true, "files.versioned_write": true,
+			"commands.execute": true, "operations.cancel": true,
+		},
+		Limits: model.Limits{MaxFileBytes: 4096, MaxOutputBytes: 4096, CommandTimeoutMS: 5000},
+	}}
 }
