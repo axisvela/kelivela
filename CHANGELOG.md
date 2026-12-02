@@ -5,7 +5,8 @@
 - Move the Go module to `backend/`, reserve `frontend/`, and add
   `backend/facade` as the stable Go boundary for enterprise composition.
 - Add cancellation, provider stop confirmation, unknown-on-unconfirmed-stop,
-  terminal-cancel idempotency, expiry rejection and close-after-expiry tests.
+  terminal-cancel idempotency, queued-cancel claim arbitration, expiry
+  rejection, expiry cleanup scheduling, and close-after-expiry tests.
 - Add the S1-A test slice: authenticated HTTP create/get/attach/close and
   command submit/get, idempotency bound to tenant/subject/action/key with target
   in the digest, capability checks, asynchronous lifecycle and stop evidence.

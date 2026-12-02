@@ -6,9 +6,9 @@ Guidance for coding agents working in KELIVELA.
 
 S1-A plus partial S1-B test slice. Go packages provide an HTTP handler,
 in-memory orchestration, cancellation/stop confirmation, expiry rejection and a
-deterministic test provider. There is no production binary, durable store,
-files, background expiry worker, full claim arbitration, or real provider
-adapter.
+deterministic test provider. There is no production binary, production expiry
+scheduler wiring, durable store, files, full claim/close stress coverage, or
+real provider adapter.
 
 ## Repository Rules
 

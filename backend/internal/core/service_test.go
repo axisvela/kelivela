@@ -352,3 +352,34 @@ func TestExpiredSandboxRejectsCommandsAndCanClose(t *testing.T) {
 		t.Fatalf("final = %#v destroys=%d", final, ref.Destroys())
 	}
 }
+
+func TestQueuedCancelWinsBeforeClaim(t *testing.T) {
+	service, ref := newService(t)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	now := time.Now().UTC()
+	op := &model.Operation{
+		ID: "op_queued", SandboxID: sandbox.ID, Kind: "command",
+		State: model.OperationQueued, Revision: 1, CreatedAt: now, UpdatedAt: now,
+		Owner: principal, ExecutionToken: "token",
+		Request: model.StoredCommandRequest{SandboxID: sandbox.ID, Argv: []string{"echo"}, TimeoutMS: 1000, MaxOutputBytes: 1024},
+	}
+	service.mu.Lock()
+	service.store.Operations[op.ID] = op
+	service.mu.Unlock()
+	canceled, err := service.Cancel(context.Background(), principal, op.ID, "cancel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canceled.State != model.OperationCanceled || canceled.StopEvidence != "not_started" {
+		t.Fatalf("canceled = %#v", canceled)
+	}
+	service.wg.Add(1)
+	service.execute(op.ID)
+	if ref.Executions() != 0 || ref.Stops() != 0 {
+		t.Fatalf("executions=%d stops=%d", ref.Executions(), ref.Stops())
+	}
+}

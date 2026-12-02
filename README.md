@@ -15,10 +15,10 @@ idempotency and state transitions. Tests use an in-memory store and a
 deterministic, non-isolating test provider. `backend/facade` is the Go
 integration boundary for the enterprise repository.
 
-Not implemented: production binary, PostgreSQL persistence, restart recovery,
-files, background expiry worker, full claim arbitration, real provider
-adapters, SDKs, or release artifacts. The public contract in `kelivela-open`
-remains draft. It is licensed under AGPL-3.0-only.
+Not implemented: production binary, production expiry scheduler wiring,
+PostgreSQL persistence, restart recovery, files, full claim/close stress
+coverage, real provider adapters, SDKs, or release artifacts. The public
+contract in `kelivela-open` remains draft. It is licensed under AGPL-3.0-only.
 
 ## Scope
 
