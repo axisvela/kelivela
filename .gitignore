@@ -1,0 +1,9 @@
+/build/
+/bin/
+*.exe
+*.test
+*.out
+.env
+.env.*
+*.tmp
+*.log
