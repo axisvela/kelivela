@@ -8,17 +8,17 @@ differences stay in this service rather than being reimplemented per language.
 
 ## Status
 
-S1-A plus partial S1-B test slice. `backend/` contains an HTTP handler and core
-service for authentication, Sandbox create/get/attach/close, command
-submit/get/cancel, stop confirmation, expiry rejection, client-visible
-idempotency and state transitions. Tests use an in-memory store and a
-deterministic, non-isolating test provider. `backend/facade` is the Go
-integration boundary for the enterprise repository.
+S1-A and S1-B behavior in a deterministic test slice. `backend/` contains an
+HTTP handler and core service for authentication, Sandbox
+create/get/attach/close, command submit/get/cancel, stop confirmation, expiry
+and cleanup scheduling, client-visible idempotency and state transitions.
+Tests use an in-memory store and a deterministic, non-isolating test provider.
+`backend/facade` is the Go integration boundary for the enterprise repository.
 
-Not implemented: production binary, production expiry scheduler wiring,
-PostgreSQL persistence, restart recovery, files, full claim/close stress
-coverage, real provider adapters, SDKs, or release artifacts. The public
-contract in `kelivela-open` remains draft. It is licensed under AGPL-3.0-only.
+Not implemented: production binary, production scheduler wiring, PostgreSQL
+persistence, restart recovery, files, high-volume/multi-instance stress, real
+provider adapters, SDKs, or release artifacts. The public contract in
+`kelivela-open` remains draft. It is licensed under AGPL-3.0-only.
 
 ## Scope
 

@@ -6,7 +6,8 @@
   `backend/facade` as the stable Go boundary for enterprise composition.
 - Add cancellation, provider stop confirmation, unknown-on-unconfirmed-stop,
   terminal-cancel idempotency, queued-cancel claim arbitration, expiry
-  rejection, expiry cleanup scheduling, and close-after-expiry tests.
+  rejection, expiry cleanup scheduling, close-after-expiry, submit-after-close,
+  and no-destroy-with-running-operation tests.
 - Add the S1-A test slice: authenticated HTTP create/get/attach/close and
   command submit/get, idempotency bound to tenant/subject/action/key with target
   in the digest, capability checks, asynchronous lifecycle and stop evidence.

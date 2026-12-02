@@ -383,3 +383,63 @@ func TestQueuedCancelWinsBeforeClaim(t *testing.T) {
 		t.Fatalf("executions=%d stops=%d", ref.Executions(), ref.Stops())
 	}
 }
+
+func TestSubmitAfterCloseRejected(t *testing.T) {
+	service, ref := newService(t)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	if _, _, err := service.Close(context.Background(), principal, sandbox.ID, "close"); err != nil {
+		t.Fatal(err)
+	}
+	service.Wait()
+	if _, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"echo"}}); err == nil {
+		t.Fatal("closed sandbox accepted command")
+	}
+	if ref.Executions() != 0 {
+		t.Fatalf("executions = %d, want 0", ref.Executions())
+	}
+}
+
+func TestExpireWithRunningOperationDoesNotDestroy(t *testing.T) {
+	service, ref := newService(t)
+	now := time.Now().UTC()
+	service.now = func() time.Time { return now }
+	gate := make(chan struct{})
+	started := ref.GateExecution(gate)
+	sandbox, _, err := service.Create(context.Background(), principal, "create", createRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSandbox(t, service, sandbox.ID)
+	op, _, err := service.Submit(context.Background(), principal, sandbox.ID, "command", model.SubmitOperationRequest{Kind: "command", Argv: []string{"sleep"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	now = now.Add(61 * time.Second)
+	if got := service.ExpireDue(); got != 1 {
+		t.Fatalf("expired = %d, want 1", got)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if ref.Destroys() != 0 {
+		t.Fatalf("destroy called with running operation: %d", ref.Destroys())
+	}
+	if _, _, err := service.Close(context.Background(), principal, sandbox.ID, "close"); err == nil {
+		t.Fatal("close succeeded with running operation")
+	}
+	if _, err := service.Cancel(context.Background(), principal, op.ID, "cancel"); err != nil {
+		t.Fatal(err)
+	}
+	close(gate)
+	service.Wait()
+	if _, _, err := service.Close(context.Background(), principal, sandbox.ID, "close-2"); err != nil {
+		t.Fatal(err)
+	}
+	service.Wait()
+	if ref.Destroys() != 1 {
+		t.Fatalf("destroy calls = %d, want 1", ref.Destroys())
+	}
+}
