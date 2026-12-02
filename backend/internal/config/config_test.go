@@ -106,3 +106,26 @@ func TestLoadOpenSandboxRequiresDomainAndImage(t *testing.T) {
 		t.Fatal("expected missing domain/image error")
 	}
 }
+
+func TestLoadCubeSandboxProvider(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "cubesandbox"
+	values["KELIVELA_CUBESANDBOX_API_URL"] = "https://cube.example.com"
+	values["KELIVELA_CUBESANDBOX_TEMPLATE_ID"] = "template"
+	delete(values, "KELIVELA_DEV")
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CubeSandboxTemplateID != "template" {
+		t.Fatalf("config = %#v", cfg)
+	}
+}
+
+func TestLoadCubeSandboxRequiresURLAndTemplate(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "cubesandbox"
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected missing cube settings error")
+	}
+}

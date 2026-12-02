@@ -23,6 +23,10 @@ type Config struct {
 	OpenSandboxAuthHeader  string
 	OpenSandboxImage       string
 	OpenSandboxServerProxy bool
+
+	CubeSandboxAPIURL     string
+	CubeSandboxAPIKey     string
+	CubeSandboxTemplateID string
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -38,6 +42,10 @@ func Load(getenv func(string) string) (Config, error) {
 		OpenSandboxAuthHeader:  strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_AUTH_HEADER")),
 		OpenSandboxImage:       strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_IMAGE")),
 		OpenSandboxServerProxy: getenv("KELIVELA_OPENSANDBOX_SERVER_PROXY") == "1",
+
+		CubeSandboxAPIURL:     strings.TrimSpace(getenv("KELIVELA_CUBESANDBOX_API_URL")),
+		CubeSandboxAPIKey:     strings.TrimSpace(getenv("KELIVELA_CUBESANDBOX_API_KEY")),
+		CubeSandboxTemplateID: strings.TrimSpace(getenv("KELIVELA_CUBESANDBOX_TEMPLATE_ID")),
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = defaultListenAddr
@@ -52,6 +60,13 @@ func Load(getenv func(string) string) (Config, error) {
 	case "reference":
 		if !cfg.Dev {
 			return Config{}, errors.New("reference provider requires KELIVELA_DEV=1")
+		}
+	case "cubesandbox":
+		if cfg.CubeSandboxAPIURL == "" {
+			return Config{}, errors.New("KELIVELA_CUBESANDBOX_API_URL is required")
+		}
+		if cfg.CubeSandboxTemplateID == "" {
+			return Config{}, errors.New("KELIVELA_CUBESANDBOX_TEMPLATE_ID is required")
 		}
 	case "opensandbox":
 		if cfg.OpenSandboxDomain == "" {

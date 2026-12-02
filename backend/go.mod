@@ -5,6 +5,7 @@ go 1.25.0
 require (
 	github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.1.1
 	github.com/jackc/pgx/v5 v5.10.0
+	github.com/tencentcloud/CubeSandbox/sdk/go v0.7.3
 )
 
 require (

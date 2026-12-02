@@ -18,6 +18,7 @@ import (
 	"github.com/axisvela/kelivela/backend/internal/devprovider"
 	"github.com/axisvela/kelivela/backend/internal/model"
 	"github.com/axisvela/kelivela/backend/internal/provider"
+	"github.com/axisvela/kelivela/backend/internal/provider/cubesandbox"
 	"github.com/axisvela/kelivela/backend/internal/provider/opensandbox"
 	"github.com/axisvela/kelivela/backend/internal/store"
 	"github.com/axisvela/kelivela/backend/migrations"
@@ -101,6 +102,24 @@ func serve() error {
 		backend = adapter
 		templates = []model.Template{{
 			ID: "opensandbox", Version: "1",
+			Controls: model.Controls{Network: "allow", Isolation: "container"},
+			Capabilities: map[string]bool{
+				"files.read": true, "files.write": true, "commands.execute": true,
+			},
+			Limits: model.Limits{MaxFileBytes: 4 << 20, MaxOutputBytes: 1 << 20, CommandTimeoutMS: 30000},
+		}}
+	case "cubesandbox":
+		adapter, err := cubesandbox.New(cubesandbox.Config{
+			APIURL: cfg.CubeSandboxAPIURL, APIKey: cfg.CubeSandboxAPIKey,
+			TemplateID: cfg.CubeSandboxTemplateID,
+			Controls:   model.Controls{Network: "allow", Isolation: "container"},
+		})
+		if err != nil {
+			return err
+		}
+		backend = adapter
+		templates = []model.Template{{
+			ID: "cubesandbox", Version: "1",
 			Controls: model.Controls{Network: "allow", Isolation: "container"},
 			Capabilities: map[string]bool{
 				"files.read": true, "files.write": true, "commands.execute": true,
