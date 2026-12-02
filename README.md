@@ -9,8 +9,8 @@ differences stay in this service rather than being reimplemented per language.
 ## Status
 
 Bootstrap only. This repository has no service implementation, database schema,
-provider adapter, release artifact, or accepted license. It is currently
-private; the target visibility is not confirmed.
+provider adapter, or release artifact. It is public and licensed under
+AGPL-3.0-only.
 
 Do not treat repository existence, a version tag, or a documentation link as a
 production support claim.
@@ -37,7 +37,7 @@ Not owned here:
 | Repository | Scope | Current visibility |
 | --- | --- | --- |
 | [`kelivela-open`](https://github.com/axisvela/kelivela-open) | Public contracts, SDKs, examples, conformance | Public |
-| [`kelivela`](https://github.com/axisvela/kelivela) | Base service and provider adapters | Private |
+| [`kelivela`](https://github.com/axisvela/kelivela) | Base service and provider adapters | Public |
 | [`kelivela-ee`](https://github.com/axisvela/kelivela-ee) | Enterprise extensions and internal design | Private |
 
 ## Documentation
@@ -48,5 +48,5 @@ Internal design, delivery planning, and verification records live in
 
 ## License
 
-No license has been selected. Do not distribute, deploy, or accept
-contributions until the licensing model and source provenance are reviewed.
+AGPL-3.0-only. See [LICENSE](LICENSE). Approved binaries and third-party
+materials retain their own notices and license obligations.
