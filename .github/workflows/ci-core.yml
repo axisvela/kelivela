@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   repository:
     name: core/repository
@@ -26,3 +30,14 @@ jobs:
         run: |
           grep -qi 'GNU AFFERO GENERAL PUBLIC LICENSE' LICENSE
           grep -q 'Version 3' LICENSE
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.25.0"
+      - name: Test
+        run: go test ./... -count=1 -timeout=120s
+      - name: Race test
+        run: go test -race ./... -count=1 -timeout=180s
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./...

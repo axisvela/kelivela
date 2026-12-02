@@ -4,9 +4,9 @@ Guidance for coding agents working in KELIVELA.
 
 ## Status
 
-Bootstrap only. There is no Go module, service binary, schema, or provider
-adapter. Do not invent build or test commands; add them when the corresponding
-code and reproducible checks exist.
+S1-A test slice. Go packages provide an HTTP handler, in-memory orchestration
+and a deterministic test provider. There is no production binary, durable
+store, files, cancellation, expiry worker, or real provider adapter.
 
 ## Repository Rules
 
@@ -25,9 +25,11 @@ code and reproducible checks exist.
 
 ## Validation
 
-The current CI validates repository files and documentation structure only. It
-does not establish runtime behavior. Add focused tests with every new exported
-interface, lifecycle transition, persistence path, and provider adapter.
+Run `go test ./... -count=1`, `go test -race ./... -count=1`, `go vet ./...`
+and `go build ./...`. CI runs the same on Linux. Add focused tests with every
+exported interface, lifecycle transition, persistence path and provider
+adapter. The current tests do not prove isolation, persistence, crash recovery,
+file containment, cancellation or live-provider compatibility.
 
 ## Git Identity
 

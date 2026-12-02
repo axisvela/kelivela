@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add the S1-A test slice: authenticated HTTP create/get/attach/close and
+  command submit/get, idempotency bound to tenant/subject/action/key with target
+  in the digest, capability checks, asynchronous lifecycle and stop evidence.
+- Add concurrent replay, cross-target conflict, ownership, read-only denial,
+  unresolved-close, unknown-execution and nonzero-exit tests.
+- In-memory storage and a deterministic non-isolating test provider only; no
+  production binary, PostgreSQL, files, cancellation, expiry or live provider.
+
 ## 0.1.0 - 2026-12-02
 
 - Establish the public base-service repository bootstrap.

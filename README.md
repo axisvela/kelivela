@@ -8,12 +8,15 @@ differences stay in this service rather than being reimplemented per language.
 
 ## Status
 
-Bootstrap only. This repository has no service implementation, database schema,
-provider adapter, or release artifact. It is public and licensed under
-AGPL-3.0-only.
+S1-A test slice only. The repository now contains an HTTP handler and core
+service for authentication, Sandbox create/get/attach/close, command
+submit/get, client-visible idempotency and state transitions. Tests use an
+in-memory store and a deterministic, non-isolating test provider.
 
-Do not treat repository existence, a version tag, or a documentation link as a
-production support claim.
+Not implemented: production binary, PostgreSQL persistence, restart recovery,
+files, cancellation, expiry worker, real provider adapters, SDKs, or release
+artifacts. The public contract in `kelivela-open` remains draft. It is licensed
+under AGPL-3.0-only.
 
 ## Scope
 
@@ -31,6 +34,24 @@ Not owned here:
 - business Workspaces, Agent Runs, or user approvals;
 - identity issuance or cross-product authorization grants;
 - workflow engines, physical execution, or the PRAXOVELA desktop product.
+
+## Development
+
+```sh
+go test ./... -count=1
+go test -race ./... -count=1
+go vet ./...
+go build ./...
+```
+
+The tests exercise `internal/api` over HTTP with `httptest` and cover
+idempotent create/submit/close, cross-target conflicts, ownership isolation,
+capability denial, close rejection for unresolved operations, unknown
+execution, and nonzero exit results. The test provider does not provide
+isolation or a production runtime.
+
+There is no `cmd/kelivela` server yet. Adding one requires PostgreSQL,
+authentication, provider configuration and fail-closed startup from S2.
 
 ## Repository Model
 
