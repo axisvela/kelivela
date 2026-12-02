@@ -1,0 +1,28 @@
+name: ci-core
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repository:
+    name: core/repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check required files
+        run: |
+          for file in README.md AGENTS.md CHANGELOG.md VERSION LICENSE .gitignore; do
+            test -f "$file" || { echo "missing required file: $file"; exit 1; }
+          done
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION
+      - name: Check license headers
+        run: |
+          grep -qi 'GNU AFFERO GENERAL PUBLIC LICENSE' LICENSE
+          grep -q 'Version 3' LICENSE
