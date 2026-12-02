@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/axisvela/kelivela/backend/internal/model"
@@ -33,6 +34,12 @@ type Config struct {
 	DaytonaTarget       string
 	DaytonaOrganization string
 	DaytonaImage        string
+
+	E2BAPIKey      string
+	E2BPlatformURL string
+	E2BEnvdURL     string
+	E2BTemplate    string
+	E2BEnvdPort    int
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -58,6 +65,12 @@ func Load(getenv func(string) string) (Config, error) {
 		DaytonaTarget:       strings.TrimSpace(getenv("KELIVELA_DAYTONA_TARGET")),
 		DaytonaOrganization: strings.TrimSpace(getenv("KELIVELA_DAYTONA_ORGANIZATION")),
 		DaytonaImage:        strings.TrimSpace(getenv("KELIVELA_DAYTONA_IMAGE")),
+
+		E2BAPIKey:      strings.TrimSpace(getenv("KELIVELA_E2B_API_KEY")),
+		E2BPlatformURL: strings.TrimSpace(getenv("KELIVELA_E2B_PLATFORM_URL")),
+		E2BEnvdURL:     strings.TrimSpace(getenv("KELIVELA_E2B_ENVD_URL")),
+		E2BTemplate:    strings.TrimSpace(getenv("KELIVELA_E2B_TEMPLATE")),
+		E2BEnvdPort:    parsePort(getenv("KELIVELA_E2B_ENVD_PORT")),
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = defaultListenAddr
@@ -72,6 +85,10 @@ func Load(getenv func(string) string) (Config, error) {
 	case "reference":
 		if !cfg.Dev {
 			return Config{}, errors.New("reference provider requires KELIVELA_DEV=1")
+		}
+	case "e2b":
+		if cfg.E2BAPIKey == "" {
+			return Config{}, errors.New("KELIVELA_E2B_API_KEY is required")
 		}
 	case "daytona":
 		if cfg.DaytonaAPIKey == "" {
@@ -106,6 +123,18 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.Auth = auth
 	return cfg, nil
+}
+
+func parsePort(value string) int {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0
+	}
+	port, err := strconv.Atoi(value)
+	if err != nil || port <= 0 || port > 65535 {
+		return 0
+	}
+	return port
 }
 
 func parseAuth(raw string) (map[string]model.Principal, error) {

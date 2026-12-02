@@ -20,6 +20,7 @@ import (
 	"github.com/axisvela/kelivela/backend/internal/provider"
 	"github.com/axisvela/kelivela/backend/internal/provider/cubesandbox"
 	"github.com/axisvela/kelivela/backend/internal/provider/daytona"
+	"github.com/axisvela/kelivela/backend/internal/provider/e2b"
 	"github.com/axisvela/kelivela/backend/internal/provider/opensandbox"
 	"github.com/axisvela/kelivela/backend/internal/store"
 	"github.com/axisvela/kelivela/backend/migrations"
@@ -87,6 +88,24 @@ func serve() error {
 			Capabilities: map[string]bool{
 				"files.read": true, "files.write": true, "files.versioned_write": true,
 				"commands.execute": true, "operations.cancel": true,
+			},
+			Limits: model.Limits{MaxFileBytes: 4 << 20, MaxOutputBytes: 1 << 20, CommandTimeoutMS: 30000},
+		}}
+	case "e2b":
+		adapter, err := e2b.New(e2b.Config{
+			APIKey: cfg.E2BAPIKey, PlatformURL: cfg.E2BPlatformURL, EnvdURL: cfg.E2BEnvdURL,
+			DefaultTemplate: cfg.E2BTemplate, EnvdPort: cfg.E2BEnvdPort,
+			Controls: model.Controls{Network: "allow", Isolation: "vm"},
+		})
+		if err != nil {
+			return err
+		}
+		backend = adapter
+		templates = []model.Template{{
+			ID: "e2b", Version: "1",
+			Controls: model.Controls{Network: "allow", Isolation: "vm"},
+			Capabilities: map[string]bool{
+				"files.read": true, "files.write": true, "commands.execute": true,
 			},
 			Limits: model.Limits{MaxFileBytes: 4 << 20, MaxOutputBytes: 1 << 20, CommandTimeoutMS: 30000},
 		}}

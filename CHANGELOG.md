@@ -16,6 +16,8 @@
   and close flows against PostgreSQL. Migration is never automatic.
 - Add OpenSandbox, CubeSandbox, and Daytona provider adapters with offline
   fake-SDK tests; no live provider acceptance.
+- Add an E2B provider adapter with offline HTTP/envd tests; no live provider
+  acceptance.
 - Add the `kelivela` binary with `version` and `serve`, explicit configuration,
   PostgreSQL startup, graceful shutdown and a development-only reference
   provider guarded by `KELIVELA_DEV=1`. No production provider is implemented.

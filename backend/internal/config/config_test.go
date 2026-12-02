@@ -152,3 +152,25 @@ func TestLoadDaytonaRequiresKeyAndImage(t *testing.T) {
 		t.Fatal("expected missing daytona settings error")
 	}
 }
+
+func TestLoadE2BProvider(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "e2b"
+	values["KELIVELA_E2B_API_KEY"] = "key"
+	delete(values, "KELIVELA_DEV")
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.E2BAPIKey != "key" {
+		t.Fatalf("config = %#v", cfg)
+	}
+}
+
+func TestLoadE2BRequiresAPIKey(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "e2b"
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected missing e2b key error")
+	}
+}
