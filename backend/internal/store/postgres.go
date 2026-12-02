@@ -291,3 +291,19 @@ func unmarshal(value sql.NullString, target any) error {
 	}
 	return nil
 }
+
+func Apply(ctx context.Context, dsn, sql string) error {
+	config, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return fmt.Errorf("postgres: parse dsn: %w", err)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return fmt.Errorf("postgres: connect: %w", err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, sql); err != nil {
+		return fmt.Errorf("postgres: apply migration: %w", err)
+	}
+	return nil
+}

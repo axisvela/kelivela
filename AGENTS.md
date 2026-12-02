@@ -36,6 +36,8 @@ memory-only test path has no durability.
 
 From `backend/`, run `go test ./... -count=1`, `go test -race ./... -count=1`,
 `go vet ./...`, `go build ./...` and `go run ./cmd/kelivela version`.
+The explicit service smoke requires PostgreSQL and
+`python3 scripts/smoke_service.py`; it is separate from unit tests.
 PostgreSQL integration tests run only when
 `KELIVELA_TEST_DATABASE_URL` is set; otherwise they skip. CI runs them against
 PostgreSQL 17. Add focused tests with every

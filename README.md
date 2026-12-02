@@ -79,10 +79,14 @@ isolation or a production runtime.
 Apply migrations explicitly; the binary does not auto-run them:
 
 ```sh
-psql "$KELIVELA_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_init.up.sql
+KELIVELA_DATABASE_URL=postgres://... go run ./cmd/kelivela migrate
 go build -o build/kelivela ./cmd/kelivela
 ./build/kelivela version
 ```
+
+The CI service smoke applies the migration, starts the real binary against
+PostgreSQL, and runs `scripts/smoke_service.py` through file, command and close
+flows.
 
 Development-only serving requires all of:
 

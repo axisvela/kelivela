@@ -62,3 +62,26 @@ jobs:
       - name: Binary smoke
         working-directory: backend
         run: go run ./cmd/kelivela version | grep -qx "kelivela 0.1.0"
+      - name: Service smoke
+        working-directory: backend
+        env:
+          KELIVELA_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+          KELIVELA_PROVIDER: reference
+          KELIVELA_DEV: "1"
+          KELIVELA_AUTH_TOKENS: smoke-token=tenant:alice
+          KELIVELA_LISTEN_ADDR: 127.0.0.1:18080
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          go run ./cmd/kelivela migrate
+          go build -o build/kelivela ./cmd/kelivela
+          ./build/kelivela serve >build/service.log 2>&1 &
+          service_pid=$!
+          trap 'status=$?; kill "$service_pid" 2>/dev/null || true; if [ "$status" -ne 0 ]; then cat build/service.log; fi' EXIT
+          for attempt in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:18080/sandbox/v1/info >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.2
+          done
+          python3 scripts/smoke_service.py http://127.0.0.1:18080 smoke-token

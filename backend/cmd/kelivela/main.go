@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,27 +19,43 @@ import (
 	"github.com/axisvela/kelivela/backend/internal/model"
 	"github.com/axisvela/kelivela/backend/internal/provider"
 	"github.com/axisvela/kelivela/backend/internal/store"
+	"github.com/axisvela/kelivela/backend/migrations"
 )
 
 const version = "0.1.0"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: kelivela version|serve")
+		fmt.Fprintln(os.Stderr, "usage: kelivela version|migrate|serve")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
 	case "version":
 		fmt.Println("kelivela " + version)
+	case "migrate":
+		if err := migrate(); err != nil {
+			log.Print(err)
+			os.Exit(1)
+		}
 	case "serve":
 		if err := serve(); err != nil {
 			log.Print(err)
 			os.Exit(1)
 		}
 	default:
-		fmt.Fprintln(os.Stderr, "usage: kelivela version|serve")
+		fmt.Fprintln(os.Stderr, "usage: kelivela version|migrate|serve")
 		os.Exit(2)
 	}
+}
+
+func migrate() error {
+	dsn := strings.TrimSpace(os.Getenv("KELIVELA_DATABASE_URL"))
+	if dsn == "" {
+		return errors.New("KELIVELA_DATABASE_URL is required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return store.Apply(ctx, dsn, migrations.Init)
 }
 
 func serve() error {

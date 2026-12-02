@@ -1,4 +1,5 @@
 /build/
+/backend/build/
 /bin/
 *.exe
 *.test
