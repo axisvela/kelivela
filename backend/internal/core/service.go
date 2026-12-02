@@ -14,12 +14,17 @@ type Service struct {
 	mu        sync.Mutex
 	store     *store.Memory
 	provider  provider.Provider
+	durable   store.Backend
 	templates map[string]model.Template
 	now       func() time.Time
 	wg        sync.WaitGroup
 }
 
 func New(p provider.Provider, templates []model.Template) *Service {
+	return buildService(p, templates, nil)
+}
+
+func buildService(p provider.Provider, templates []model.Template, backend store.Backend) *Service {
 	index := make(map[string]model.Template, len(templates))
 	for _, template := range templates {
 		index[template.ID+"\x00"+template.Version] = template
@@ -27,6 +32,7 @@ func New(p provider.Provider, templates []model.Template) *Service {
 	return &Service{
 		store:     store.NewMemory(),
 		provider:  p,
+		durable:   backend,
 		templates: index,
 		now:       time.Now,
 	}

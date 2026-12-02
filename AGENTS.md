@@ -7,8 +7,9 @@ Guidance for coding agents working in KELIVELA.
 S1-A and S1-B behavior in a deterministic test slice. Go packages provide an
 HTTP handler, in-memory orchestration, cancellation/stop confirmation, expiry
 and cleanup scheduling, and a deterministic test provider. There is no
-production binary, production scheduler wiring, durable store, files,
-high-volume/multi-instance stress, or real provider adapter.
+production binary, production scheduler wiring, write-through persistence,
+files, high-volume/multi-instance stress, or real provider adapter. Recovery
+loading exists but does not yet persist every live state transition.
 
 ## Repository Rules
 
