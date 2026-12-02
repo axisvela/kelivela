@@ -23,12 +23,13 @@ close, cancel, execution, and expiry persist before publishing success; a
 failed write returns an error without publishing the transition. A restart test
 covers provider success followed by terminal-result write failure, recovering
 unknown without re-execution. A `backend/cmd/kelivela` entrypoint exists and
-fails closed without PostgreSQL/provider/auth configuration, but the only
-provider is an explicitly development-only reference adapter. Not implemented:
-production provider adapter, production scheduler wiring, real process-restart
-fault injection, file durability outside the provider, high-volume/multi-instance
-stress, SDKs, or release artifacts. The public contract in `kelivela-open` remains
-draft. It is licensed under AGPL-3.0-only.
+fails closed without PostgreSQL/provider/auth configuration. It has a
+development-only reference provider and an offline-tested OpenSandbox adapter;
+no live provider acceptance is claimed. Not implemented: live provider
+acceptance, production scheduler wiring, real process-restart fault injection,
+file durability outside the provider, high-volume/multi-instance stress, SDKs,
+or release artifacts. The public contract in `kelivela-open` remains draft. It
+is licensed under AGPL-3.0-only.
 
 ## Scope
 
@@ -101,7 +102,14 @@ KELIVELA_LISTEN_ADDR=127.0.0.1:8080
 
 `KELIVELA_PROVIDER=reference` is rejected without `KELIVELA_DEV=1`. Do not use
 the reference provider for untrusted work or production; it provides no
-isolation guarantee. No production provider adapter is implemented yet.
+isolation guarantee.
+
+The OpenSandbox adapter is selected with `KELIVELA_PROVIDER=opensandbox` and
+requires `KELIVELA_OPENSANDBOX_DOMAIN` and `KELIVELA_OPENSANDBOX_IMAGE`.
+Optional settings are `KELIVELA_OPENSANDBOX_PROTOCOL` (default `https`),
+`KELIVELA_OPENSANDBOX_API_KEY`, `KELIVELA_OPENSANDBOX_AUTH_HEADER`, and
+`KELIVELA_OPENSANDBOX_SERVER_PROXY=1`. It is offline-tested only; no live
+credentials or compatibility are claimed.
 
 ## Repository Model
 

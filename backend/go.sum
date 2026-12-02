@@ -1,3 +1,5 @@
+github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.1.1 h1:HnFZPmnUOUDhCn5aUqQcTwsPgIDlhENWoWpD71g4sqs=
+github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.1.1/go.mod h1:c3C+dMDq0EdnZAgui4ot4hiZhQKUb57/tK97TQO5aHk=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

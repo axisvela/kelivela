@@ -7,11 +7,12 @@ Guidance for coding agents working in KELIVELA.
 S1-A and S1-B behavior in a deterministic test slice. Go packages provide an
 HTTP handler, in-memory orchestration, cancellation/stop confirmation, files,
 expiry and cleanup scheduling, and a deterministic test provider. The service
-binary exists but only supports a development reference provider. There is no
-production provider, production scheduler wiring, file durability outside the
-provider, high-volume/multi-instance stress, or production deployment. Live
-state transitions use write-through when a durable backend is configured; the
-memory-only test path has no durability.
+binary supports a development reference provider and an offline-tested
+OpenSandbox adapter. Live OpenSandbox acceptance, production scheduler wiring,
+file durability outside the provider, high-volume/multi-instance stress, and
+production deployment are not established. Live state transitions use
+write-through when a durable backend is configured; the memory-only test path
+has no durability.
 
 ## Repository Rules
 

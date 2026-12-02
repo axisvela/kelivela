@@ -18,6 +18,7 @@ import (
 	"github.com/axisvela/kelivela/backend/internal/devprovider"
 	"github.com/axisvela/kelivela/backend/internal/model"
 	"github.com/axisvela/kelivela/backend/internal/provider"
+	"github.com/axisvela/kelivela/backend/internal/provider/opensandbox"
 	"github.com/axisvela/kelivela/backend/internal/store"
 	"github.com/axisvela/kelivela/backend/migrations"
 )
@@ -84,6 +85,25 @@ func serve() error {
 			Capabilities: map[string]bool{
 				"files.read": true, "files.write": true, "files.versioned_write": true,
 				"commands.execute": true, "operations.cancel": true,
+			},
+			Limits: model.Limits{MaxFileBytes: 4 << 20, MaxOutputBytes: 1 << 20, CommandTimeoutMS: 30000},
+		}}
+	case "opensandbox":
+		adapter, err := opensandbox.New(opensandbox.Config{
+			Domain: cfg.OpenSandboxDomain, Protocol: cfg.OpenSandboxProtocol,
+			APIKey: cfg.OpenSandboxAPIKey, AuthHeader: cfg.OpenSandboxAuthHeader,
+			UseServerProxy: cfg.OpenSandboxServerProxy, DefaultImage: cfg.OpenSandboxImage,
+			Controls: model.Controls{Network: "allow", Isolation: "container"},
+		})
+		if err != nil {
+			return err
+		}
+		backend = adapter
+		templates = []model.Template{{
+			ID: "opensandbox", Version: "1",
+			Controls: model.Controls{Network: "allow", Isolation: "container"},
+			Capabilities: map[string]bool{
+				"files.read": true, "files.write": true, "commands.execute": true,
 			},
 			Limits: model.Limits{MaxFileBytes: 4 << 20, MaxOutputBytes: 1 << 20, CommandTimeoutMS: 30000},
 		}}

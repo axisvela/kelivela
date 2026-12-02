@@ -83,3 +83,26 @@ func TestLoadMultipleTokens(t *testing.T) {
 		t.Fatalf("auth = %#v", cfg.Auth)
 	}
 }
+
+func TestLoadOpenSandboxProvider(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "opensandbox"
+	values["KELIVELA_OPENSANDBOX_DOMAIN"] = "sandbox.example.com"
+	values["KELIVELA_OPENSANDBOX_IMAGE"] = "python:3"
+	delete(values, "KELIVELA_DEV")
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.OpenSandboxProtocol != "https" || cfg.OpenSandboxImage != "python:3" {
+		t.Fatalf("config = %#v", cfg)
+	}
+}
+
+func TestLoadOpenSandboxRequiresDomainAndImage(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "opensandbox"
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected missing domain/image error")
+	}
+}

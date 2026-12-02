@@ -157,6 +157,7 @@ func (s *Service) provision(sandboxID string) {
 		TemplateVersion: current.TemplateVersion,
 		Capabilities:    append([]string(nil), current.Capabilities...),
 		Requirements:    current.RequiredControls,
+		TTLSeconds:      current.TTLSeconds,
 	}
 	token := current.CreationToken
 	ttl := current.TTLSeconds
@@ -167,7 +168,7 @@ func (s *Service) provision(sandboxID string) {
 	instance, err := s.provider.Create(ctx, provider.CreateRequest{
 		SandboxID: req.SandboxID, CreationToken: token,
 		TemplateID: req.TemplateID, TemplateVersion: req.TemplateVersion,
-		Capabilities: req.Capabilities, Requirements: req.Requirements,
+		Capabilities: req.Capabilities, Requirements: req.Requirements, TTLSeconds: req.TTLSeconds,
 	})
 
 	s.mu.Lock()

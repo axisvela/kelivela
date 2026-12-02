@@ -16,6 +16,13 @@ type Config struct {
 	Provider    string
 	Dev         bool
 	Auth        map[string]model.Principal
+
+	OpenSandboxDomain      string
+	OpenSandboxProtocol    string
+	OpenSandboxAPIKey      string
+	OpenSandboxAuthHeader  string
+	OpenSandboxImage       string
+	OpenSandboxServerProxy bool
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -24,6 +31,13 @@ func Load(getenv func(string) string) (Config, error) {
 		DatabaseURL: strings.TrimSpace(getenv("KELIVELA_DATABASE_URL")),
 		Provider:    strings.TrimSpace(getenv("KELIVELA_PROVIDER")),
 		Dev:         getenv("KELIVELA_DEV") == "1",
+
+		OpenSandboxDomain:      strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_DOMAIN")),
+		OpenSandboxProtocol:    strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_PROTOCOL")),
+		OpenSandboxAPIKey:      strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_API_KEY")),
+		OpenSandboxAuthHeader:  strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_AUTH_HEADER")),
+		OpenSandboxImage:       strings.TrimSpace(getenv("KELIVELA_OPENSANDBOX_IMAGE")),
+		OpenSandboxServerProxy: getenv("KELIVELA_OPENSANDBOX_SERVER_PROXY") == "1",
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = defaultListenAddr
@@ -34,11 +48,23 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.Provider == "" {
 		return Config{}, errors.New("KELIVELA_PROVIDER is required")
 	}
-	if cfg.Provider != "reference" {
+	switch cfg.Provider {
+	case "reference":
+		if !cfg.Dev {
+			return Config{}, errors.New("reference provider requires KELIVELA_DEV=1")
+		}
+	case "opensandbox":
+		if cfg.OpenSandboxDomain == "" {
+			return Config{}, errors.New("KELIVELA_OPENSANDBOX_DOMAIN is required")
+		}
+		if cfg.OpenSandboxImage == "" {
+			return Config{}, errors.New("KELIVELA_OPENSANDBOX_IMAGE is required")
+		}
+		if cfg.OpenSandboxProtocol == "" {
+			cfg.OpenSandboxProtocol = "https"
+		}
+	default:
 		return Config{}, fmt.Errorf("unsupported provider %q", cfg.Provider)
-	}
-	if !cfg.Dev {
-		return Config{}, errors.New("reference provider requires KELIVELA_DEV=1")
 	}
 	auth, err := parseAuth(getenv("KELIVELA_AUTH_TOKENS"))
 	if err != nil {

@@ -2,7 +2,10 @@ module github.com/axisvela/kelivela/backend
 
 go 1.25.0
 
-require github.com/jackc/pgx/v5 v5.10.0
+require (
+	github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.1.1
+	github.com/jackc/pgx/v5 v5.10.0
+)
 
 require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect

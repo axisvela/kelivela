@@ -14,6 +14,7 @@ type CreateRequest struct {
 	TemplateVersion string
 	Capabilities    []string
 	Requirements    model.Controls
+	TTLSeconds      int64
 }
 
 type Instance struct {
