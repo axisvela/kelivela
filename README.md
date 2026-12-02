@@ -10,8 +10,8 @@ differences stay in this service rather than being reimplemented per language.
 
 S1-A and S1-B behavior in a deterministic test slice. `backend/` contains an
 HTTP handler and core service for authentication, Sandbox
-create/get/attach/close, command submit/get/cancel, stop confirmation, expiry
-and cleanup scheduling, client-visible idempotency and state transitions.
+create/get/attach/close, command submit/get/cancel, files, stop confirmation,
+expiry and cleanup scheduling, client-visible idempotency and state transitions.
 Deterministic tests use an in-memory store and a non-isolating test provider;
 PostgreSQL persistence and startup-recovery tests are separate.
 `backend/facade` is the Go integration boundary for the enterprise repository.
@@ -26,8 +26,8 @@ unknown without re-execution. A `backend/cmd/kelivela` entrypoint exists and
 fails closed without PostgreSQL/provider/auth configuration, but the only
 provider is an explicitly development-only reference adapter. Not implemented:
 production provider adapter, production scheduler wiring, real process-restart
-fault injection, files, high-volume/multi-instance stress, SDKs, or release
-artifacts. The public contract in `kelivela-open` remains
+fault injection, file durability outside the provider, high-volume/multi-instance
+stress, SDKs, or release artifacts. The public contract in `kelivela-open` remains
 draft. It is licensed under AGPL-3.0-only.
 
 ## Scope

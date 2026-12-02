@@ -1,12 +1,14 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"sync/atomic"
 
 	"github.com/axisvela/kelivela/backend/internal/core"
@@ -35,6 +37,10 @@ func New(service *core.Service, auth Authenticator) http.Handler {
 	mux.HandleFunc("POST /sandbox/v1/sandboxes/{sandboxId}/attach", server.wrap(true, server.attachSandbox))
 	mux.HandleFunc("POST /sandbox/v1/sandboxes/{sandboxId}/close", server.wrap(true, server.closeSandbox))
 	mux.HandleFunc("POST /sandbox/v1/sandboxes/{sandboxId}/operations", server.wrap(true, server.submitOperation))
+	mux.HandleFunc("GET /sandbox/v1/sandboxes/{sandboxId}/files", server.wrap(true, server.readFile))
+	mux.HandleFunc("PUT /sandbox/v1/sandboxes/{sandboxId}/files", server.wrap(true, server.writeFile))
+	mux.HandleFunc("DELETE /sandbox/v1/sandboxes/{sandboxId}/files", server.wrap(true, server.deleteFile))
+	mux.HandleFunc("GET /sandbox/v1/sandboxes/{sandboxId}/entries", server.wrap(true, server.listEntries))
 	mux.HandleFunc("GET /sandbox/v1/operations/{operationId}", server.wrap(true, server.getOperation))
 	mux.HandleFunc("POST /sandbox/v1/operations/{operationId}/cancel", server.wrap(true, server.cancelOperation))
 	return mux
@@ -186,6 +192,75 @@ func (s *Server) cancelOperation(w http.ResponseWriter, r *http.Request, ctx req
 		return
 	}
 	writeJSON(w, http.StatusOK, op)
+}
+
+func (s *Server) readFile(w http.ResponseWriter, r *http.Request, ctx requestContext) {
+	id, err := pathID(r.PathValue("sandboxId"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	content, err := s.service.ReadFile(r.Context(), ctx.principal, id, r.URL.Query().Get("path"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, content)
+}
+
+func (s *Server) writeFile(w http.ResponseWriter, r *http.Request, ctx requestContext) {
+	id, err := pathID(r.PathValue("sandboxId"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	var req model.WriteFileRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	data, err := base64.StdEncoding.Strict().DecodeString(req.ContentBase64)
+	if err != nil {
+		writeError(w, ctx.requestID, model.NewError(model.CodeInvalidArgument, "contentBase64 is invalid"))
+		return
+	}
+	entry, err := s.service.WriteFile(r.Context(), ctx.principal, id, r.URL.Query().Get("path"), data, req.ExpectedVersion)
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, entry)
+}
+
+func (s *Server) listEntries(w http.ResponseWriter, r *http.Request, ctx requestContext) {
+	id, err := pathID(r.PathValue("sandboxId"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	entries, err := s.service.ListFiles(r.Context(), ctx.principal, id, r.URL.Query().Get("path"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	if entries == nil {
+		entries = []model.FileEntry{}
+	}
+	writeJSON(w, http.StatusOK, model.ListEntriesResponse{Entries: entries})
+}
+
+func (s *Server) deleteFile(w http.ResponseWriter, r *http.Request, ctx requestContext) {
+	id, err := pathID(r.PathValue("sandboxId"))
+	if err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	recursive, _ := strconv.ParseBool(r.URL.Query().Get("recursive"))
+	if err := s.service.DeleteFile(r.Context(), ctx.principal, id, r.URL.Query().Get("path"), recursive); err != nil {
+		writeError(w, ctx.requestID, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func pathID(value string) (string, error) {

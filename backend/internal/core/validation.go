@@ -121,18 +121,32 @@ func validateDirectory(dir string) error {
 	if dir == "" {
 		return nil
 	}
-	if strings.ContainsAny(dir, "\\\x00") {
-		return model.NewError(model.CodeInvalidArgument, "directory must be POSIX-relative")
+	return validateRelativePath(dir, true)
+}
+
+func validateFilePath(target string) error {
+	if target == "" {
+		return model.NewError(model.CodeInvalidArgument, "file path is required")
 	}
-	if strings.HasPrefix(dir, "/") || (len(dir) >= 2 && dir[1] == ':') {
-		return model.NewError(model.CodeInvalidArgument, "absolute directories are not allowed")
+	return validateRelativePath(target, false)
+}
+
+func validateRelativePath(target string, allowRoot bool) error {
+	if strings.ContainsAny(target, "\\\x00") {
+		return model.NewError(model.CodeInvalidArgument, "path must be POSIX-relative")
 	}
-	clean := path.Clean(dir)
+	if strings.HasPrefix(target, "/") || (len(target) >= 2 && target[1] == ':') {
+		return model.NewError(model.CodeInvalidArgument, "absolute paths are not allowed")
+	}
+	clean := path.Clean(target)
 	if clean == "." {
-		return nil
+		if allowRoot {
+			return nil
+		}
+		return model.NewError(model.CodeInvalidArgument, "path is required")
 	}
 	if clean == ".." || strings.HasPrefix(clean, "../") {
-		return model.NewError(model.CodeInvalidArgument, "directory escapes the sandbox root")
+		return model.NewError(model.CodeInvalidArgument, "path escapes the sandbox root")
 	}
 	return nil
 }

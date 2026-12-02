@@ -23,6 +23,8 @@ type Reference struct {
 	exitCode    int
 	gate        <-chan struct{}
 	started     chan struct{}
+	files       map[string]map[string]storedFile
+	versions    map[string]uint64
 	startOnce   sync.Once
 }
 
@@ -61,7 +63,16 @@ func (r *Reference) Create(_ context.Context, req provider.CreateRequest) (provi
 		return provider.Instance{}, fail
 	}
 	r.creates.Add(1)
-	return provider.Instance{ProviderID: "ref-" + req.SandboxID, Controls: r.Controls()}, nil
+	providerID := "ref-" + req.SandboxID
+	r.mu.Lock()
+	if r.files == nil {
+		r.files = map[string]map[string]storedFile{}
+		r.versions = map[string]uint64{}
+	}
+	r.files[providerID] = map[string]storedFile{}
+	r.versions[providerID] = 0
+	r.mu.Unlock()
+	return provider.Instance{ProviderID: providerID, Controls: r.Controls()}, nil
 }
 
 func (r *Reference) Execute(_ context.Context, req provider.ExecRequest) (provider.ExecResult, error) {
@@ -86,8 +97,12 @@ func (r *Reference) waitGate() {
 	}
 }
 
-func (r *Reference) Destroy(_ context.Context, _ provider.DestroyRequest) error {
+func (r *Reference) Destroy(_ context.Context, req provider.DestroyRequest) error {
 	r.destroys.Add(1)
+	r.mu.Lock()
+	delete(r.files, req.ProviderID)
+	delete(r.versions, req.ProviderID)
+	r.mu.Unlock()
 	return nil
 }
 

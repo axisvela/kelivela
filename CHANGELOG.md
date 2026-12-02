@@ -10,7 +10,7 @@
   publish the transition; tests cover each path.
 - Add a restart test where the provider succeeds but the terminal result write
   fails: recovery marks the operation unknown and does not execute it again.
-- Add the `kelivela` binary with `version` and `serve`, explicit configuration,
+- Add file read/write/list/delete APIs with strict base64, path checks, size limits, and versioned-write conflicts; file data remains provider-owned.\n- Add the `kelivela` binary with `version` and `serve`, explicit configuration,
   PostgreSQL startup, graceful shutdown and a development-only reference
   provider guarded by `KELIVELA_DEV=1`. No production provider is implemented.
 - Move the Go module to `backend/`, reserve `frontend/`, and add

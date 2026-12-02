@@ -294,3 +294,76 @@ func TestCancelCompletedOperationEndpoint(t *testing.T) {
 		t.Fatalf("canceled = %#v", canceled)
 	}
 }
+
+func (f *fixture) createWithCapabilities(t *testing.T, key string, capabilities []string) model.Sandbox {
+	t.Helper()
+	req := createRequest()
+	req.Capabilities = capabilities
+	resp, body := request(t, http.MethodPost, f.server.URL+"/sandbox/v1/sandboxes", "alice-token", key, req)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("create status = %d body=%s", resp.StatusCode, body)
+	}
+	return decode[model.Sandbox](t, body)
+}
+
+func TestFileRoundTripAndVersionConflict(t *testing.T) {
+	f := newFixture(t)
+	sandbox := f.createWithCapabilities(t, "files", []string{"files.read", "files.write", "files.versioned_write"})
+	f.waitSandbox(t, sandbox.ID)
+	base := f.server.URL + "/sandbox/v1/sandboxes/" + sandbox.ID
+	resp, body := request(t, http.MethodPut, base+"/files?path=note.txt", "alice-token", "", model.WriteFileRequest{ContentBase64: "aGVsbG8="})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("write status = %d body=%s", resp.StatusCode, body)
+	}
+	entry := decode[model.FileEntry](t, body)
+	if entry.Version == "" {
+		t.Fatal("missing file version")
+	}
+	resp, body = request(t, http.MethodGet, base+"/files?path=note.txt", "alice-token", "", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("read status = %d body=%s", resp.StatusCode, body)
+	}
+	content := decode[model.FileContent](t, body)
+	if content.ContentBase64 != "aGVsbG8=" {
+		t.Fatalf("content = %#v", content)
+	}
+	resp, body = request(t, http.MethodGet, base+"/entries?path=", "alice-token", "", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("list status = %d body=%s", resp.StatusCode, body)
+	}
+	list := decode[model.ListEntriesResponse](t, body)
+	if len(list.Entries) != 1 || list.Entries[0].Path != "note.txt" {
+		t.Fatalf("entries = %#v", list)
+	}
+	resp, _ = request(t, http.MethodPut, base+"/files?path=note.txt", "alice-token", "", model.WriteFileRequest{ContentBase64: "bmV3", ExpectedVersion: "wrong"})
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("version conflict status = %d", resp.StatusCode)
+	}
+	resp, _ = request(t, http.MethodPut, base+"/files?path=note.txt", "alice-token", "", model.WriteFileRequest{ContentBase64: "bmV3", ExpectedVersion: entry.Version})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("versioned write status = %d", resp.StatusCode)
+	}
+	resp, _ = request(t, http.MethodDelete, base+"/files?path=note.txt", "alice-token", "", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete status = %d", resp.StatusCode)
+	}
+	resp, _ = request(t, http.MethodGet, base+"/files?path=note.txt", "alice-token", "", nil)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("missing read status = %d", resp.StatusCode)
+	}
+}
+
+func TestFileReadOnlyAndPathEscape(t *testing.T) {
+	f := newFixture(t)
+	sandbox := f.createWithCapabilities(t, "files-read", []string{"files.read"})
+	f.waitSandbox(t, sandbox.ID)
+	base := f.server.URL + "/sandbox/v1/sandboxes/" + sandbox.ID
+	resp, _ := request(t, http.MethodPut, base+"/files?path=note.txt", "alice-token", "", model.WriteFileRequest{ContentBase64: "eA=="})
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("read-only write status = %d", resp.StatusCode)
+	}
+	resp, _ = request(t, http.MethodGet, base+"/files?path=../escape", "alice-token", "", nil)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("escape status = %d", resp.StatusCode)
+	}
+}
