@@ -30,7 +30,9 @@ high-volume/multi-instance stress, or real provider adapter.
 ## Validation
 
 From `backend/`, run `go test ./... -count=1`, `go test -race ./... -count=1`,
-`go vet ./...` and `go build ./...`. CI runs the same on Linux. Add focused tests with every
+`go vet ./...` and `go build ./...`. PostgreSQL integration tests run only when
+`KELIVELA_TEST_DATABASE_URL` is set; otherwise they skip. CI runs them against
+PostgreSQL 17. Add focused tests with every
 exported interface, lifecycle transition, persistence path and provider
 adapter. The current tests do not prove isolation, persistence, crash recovery,
 file containment, cancellation or live-provider compatibility.

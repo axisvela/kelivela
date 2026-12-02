@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the PostgreSQL schema, durable snapshot store, and local/CI round-trip
+  tests. Service orchestration is not yet wired to this store.
 - Move the Go module to `backend/`, reserve `frontend/`, and add
   `backend/facade` as the stable Go boundary for enterprise composition.
 - Add cancellation, provider stop confirmation, unknown-on-unconfirmed-stop,
