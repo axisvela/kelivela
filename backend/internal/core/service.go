@@ -52,7 +52,7 @@ func (s *Service) Info() model.Info {
 	}
 }
 
-func (s *Service) Create(_ context.Context, p model.Principal, key string, req model.CreateSandboxRequest) (model.Sandbox, bool, error) {
+func (s *Service) Create(ctx context.Context, p model.Principal, key string, req model.CreateSandboxRequest) (model.Sandbox, bool, error) {
 	if p.Tenant == "" || p.Subject == "" {
 		return model.Sandbox{}, false, model.NewError(model.CodeUnauthenticated, "principal is required")
 	}
@@ -117,6 +117,20 @@ func (s *Service) Create(_ context.Context, p model.Principal, key string, req m
 		TTLSeconds:       req.TTLSeconds,
 		RequiredControls: template.Controls,
 	}
+	idempotency, err := scopedIdempotency(keyID, store.IdempotencyRecord{
+		Digest: digest, ResourceKind: "sandbox", ResourceID: sandbox.ID,
+	}, now)
+	if err != nil {
+		s.mu.Unlock()
+		return model.Sandbox{}, false, err
+	}
+	if err := s.durableSave(ctx, store.Snapshot{
+		Sandboxes:   []model.Sandbox{*sandbox},
+		Idempotency: []store.Idempotency{idempotency},
+	}); err != nil {
+		s.mu.Unlock()
+		return model.Sandbox{}, false, err
+	}
 	s.store.Sandboxes[sandbox.ID] = sandbox
 	s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "sandbox", ResourceID: sandbox.ID}
 	out := model.CloneSandbox(*sandbox)
@@ -161,51 +175,58 @@ func (s *Service) provision(sandboxID string) {
 	if !ok || current.State != model.SandboxCreating {
 		return
 	}
-	current.Revision++
+	updated := model.CloneSandbox(*current)
+	updated.Revision++
 	if err != nil {
-		current.State = model.SandboxCleanupUnknown
-		current.Error = model.NewError(model.CodeOutcomeUnknown, "sandbox creation outcome is unknown")
+		updated.State = model.SandboxCleanupUnknown
+		updated.Error = model.NewError(model.CodeOutcomeUnknown, "sandbox creation outcome is unknown")
+	} else if instance.Controls != req.Requirements {
+		updated.State = model.SandboxCleanupUnknown
+		updated.Error = model.NewError(model.CodeCapabilityUnsupported, "provider did not enforce the admitted controls")
+	} else {
+		now := s.now().UTC()
+		expires := now.Add(time.Duration(ttl) * time.Second)
+		updated.ProviderID = instance.ProviderID
+		updated.Controls = &instance.Controls
+		updated.ExpiresAt = &expires
+		updated.State = model.SandboxReady
+	}
+	if err := s.durableSave(context.Background(), store.Snapshot{Sandboxes: []model.Sandbox{updated}}); err != nil {
 		return
 	}
-	if instance.Controls != req.Requirements {
-		current.State = model.SandboxCleanupUnknown
-		current.Error = model.NewError(model.CodeCapabilityUnsupported, "provider did not enforce the admitted controls")
-		return
-	}
-	now := s.now().UTC()
-	expires := now.Add(time.Duration(ttl) * time.Second)
-	current.ProviderID = instance.ProviderID
-	current.Controls = &instance.Controls
-	current.ExpiresAt = &expires
-	current.State = model.SandboxReady
+	*current = updated
 }
 
-func (s *Service) GetSandbox(_ context.Context, p model.Principal, sandboxID string) (model.Sandbox, error) {
+func (s *Service) GetSandbox(ctx context.Context, p model.Principal, sandboxID string) (model.Sandbox, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current, err := s.sandboxForLocked(p, sandboxID)
 	if err != nil {
 		return model.Sandbox{}, err
 	}
-	s.expireLocked(current)
+	if err := s.expireSandboxLocked(ctx, current); err != nil {
+		return model.Sandbox{}, err
+	}
 	return model.CloneSandbox(*current), nil
 }
 
-func (s *Service) AttachSandbox(_ context.Context, p model.Principal, sandboxID string) (model.Sandbox, error) {
+func (s *Service) AttachSandbox(ctx context.Context, p model.Principal, sandboxID string) (model.Sandbox, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current, err := s.sandboxForLocked(p, sandboxID)
 	if err != nil {
 		return model.Sandbox{}, err
 	}
-	s.expireLocked(current)
+	if err := s.expireSandboxLocked(ctx, current); err != nil {
+		return model.Sandbox{}, err
+	}
 	if current.State != model.SandboxReady {
 		return model.Sandbox{}, model.NewError(model.CodeConflict, "sandbox is %s", current.State)
 	}
 	return model.CloneSandbox(*current), nil
 }
 
-func (s *Service) Close(_ context.Context, p model.Principal, sandboxID, key string) (model.Sandbox, bool, error) {
+func (s *Service) Close(ctx context.Context, p model.Principal, sandboxID, key string) (model.Sandbox, bool, error) {
 	if key == "" {
 		return model.Sandbox{}, false, model.NewError(model.CodeInvalidArgument, "idempotency key is required")
 	}
@@ -235,18 +256,21 @@ func (s *Service) Close(_ context.Context, p model.Principal, sandboxID, key str
 		s.mu.Unlock()
 		return model.Sandbox{}, false, err
 	}
-	s.expireLocked(current)
+	if err := s.expireSandboxLocked(ctx, current); err != nil {
+		s.mu.Unlock()
+		return model.Sandbox{}, false, err
+	}
+	record := store.IdempotencyRecord{Digest: digest, ResourceKind: "sandbox", ResourceID: current.ID}
 	switch current.State {
-	case model.SandboxClosed:
-		s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "sandbox", ResourceID: current.ID}
+	case model.SandboxClosed, model.SandboxClosing, model.SandboxCleanupUnknown:
+		if err := s.persistIdempotencyLocked(ctx, keyID, record); err != nil {
+			s.mu.Unlock()
+			return model.Sandbox{}, false, err
+		}
+		s.store.Idempotency[keyID] = record
 		out := model.CloneSandbox(*current)
 		s.mu.Unlock()
-		return out, true, nil
-	case model.SandboxClosing, model.SandboxCleanupUnknown:
-		s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "sandbox", ResourceID: current.ID}
-		out := model.CloneSandbox(*current)
-		s.mu.Unlock()
-		return out, false, nil
+		return out, out.State == model.SandboxClosed, nil
 	case model.SandboxCreating:
 		s.mu.Unlock()
 		return model.Sandbox{}, false, model.NewError(model.CodeConflict, "sandbox is still being created")
@@ -261,10 +285,23 @@ func (s *Service) Close(_ context.Context, p model.Principal, sandboxID, key str
 		s.mu.Unlock()
 		return model.Sandbox{}, false, model.NewError(model.CodeConflict, "sandbox is %s", current.State)
 	}
-	current.State = model.SandboxClosing
-	current.Revision++
-	s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "sandbox", ResourceID: current.ID}
-	out := model.CloneSandbox(*current)
+	updated := model.CloneSandbox(*current)
+	updated.State = model.SandboxClosing
+	updated.Revision++
+	scoped, err := scopedIdempotency(keyID, record, s.now().UTC())
+	if err != nil {
+		s.mu.Unlock()
+		return model.Sandbox{}, false, err
+	}
+	if err := s.durableSave(ctx, store.Snapshot{
+		Sandboxes: []model.Sandbox{updated}, Idempotency: []store.Idempotency{scoped},
+	}); err != nil {
+		s.mu.Unlock()
+		return model.Sandbox{}, false, err
+	}
+	*current = updated
+	s.store.Idempotency[keyID] = record
+	out := model.CloneSandbox(updated)
 	s.mu.Unlock()
 
 	s.wg.Add(1)
@@ -293,18 +330,23 @@ func (s *Service) destroy(sandboxID string) {
 	if !ok || current.State != model.SandboxClosing {
 		return
 	}
-	current.Revision++
+	updated := model.CloneSandbox(*current)
+	updated.Revision++
 	if err != nil {
-		current.State = model.SandboxCleanupUnknown
-		current.Error = model.NewError(model.CodeOutcomeUnknown, "sandbox destruction outcome is unknown")
+		updated.State = model.SandboxCleanupUnknown
+		updated.Error = model.NewError(model.CodeOutcomeUnknown, "sandbox destruction outcome is unknown")
+	} else {
+		now := s.now().UTC()
+		updated.State = model.SandboxClosed
+		updated.ClosedAt = &now
+	}
+	if err := s.durableSave(context.Background(), store.Snapshot{Sandboxes: []model.Sandbox{updated}}); err != nil {
 		return
 	}
-	now := s.now().UTC()
-	current.State = model.SandboxClosed
-	current.ClosedAt = &now
+	*current = updated
 }
 
-func (s *Service) Submit(_ context.Context, p model.Principal, sandboxID, key string, req model.SubmitOperationRequest) (model.Operation, bool, error) {
+func (s *Service) Submit(ctx context.Context, p model.Principal, sandboxID, key string, req model.SubmitOperationRequest) (model.Operation, bool, error) {
 	if key == "" {
 		return model.Operation{}, false, model.NewError(model.CodeInvalidArgument, "idempotency key is required")
 	}
@@ -317,7 +359,9 @@ func (s *Service) Submit(_ context.Context, p model.Principal, sandboxID, key st
 	if err != nil {
 		return model.Operation{}, false, err
 	}
-	s.expireLocked(current)
+	if err := s.expireSandboxLocked(ctx, current); err != nil {
+		return model.Operation{}, false, err
+	}
 	timeout := req.TimeoutMS
 	if timeout == 0 {
 		timeout = current.Limits.CommandTimeoutMS
@@ -374,8 +418,18 @@ func (s *Service) Submit(_ context.Context, p model.Principal, sandboxID, key st
 		ExecutionToken: randomToken(),
 		Request:        model.StoredCommandRequest{SandboxID: sandboxID, Argv: argv, Dir: req.Dir, TimeoutMS: timeout, MaxOutputBytes: limit},
 	}
+	record := store.IdempotencyRecord{Digest: digest, ResourceKind: "operation", ResourceID: op.ID}
+	scoped, err := scopedIdempotency(keyID, record, now)
+	if err != nil {
+		return model.Operation{}, false, err
+	}
+	if err := s.durableSave(ctx, store.Snapshot{
+		Operations: []model.Operation{*op}, Idempotency: []store.Idempotency{scoped},
+	}); err != nil {
+		return model.Operation{}, false, err
+	}
 	s.store.Operations[op.ID] = op
-	s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "operation", ResourceID: op.ID}
+	s.store.Idempotency[keyID] = record
 	out := model.CloneOperation(*op)
 	s.wg.Add(1)
 	go s.execute(op.ID)
@@ -408,12 +462,18 @@ func (s *Service) execute(operationID string) {
 		s.mu.Unlock()
 		return
 	}
-	op.State = model.OperationRunning
-	op.Revision++
-	op.UpdatedAt = s.now().UTC()
-	req := model.CloneStoredCommandRequest(op.Request)
+	updated := model.CloneOperation(*op)
+	updated.State = model.OperationRunning
+	updated.Revision++
+	updated.UpdatedAt = s.now().UTC()
+	if err := s.durableSave(context.Background(), store.Snapshot{Operations: []model.Operation{updated}}); err != nil {
+		s.mu.Unlock()
+		return
+	}
+	*op = updated
+	req := model.CloneStoredCommandRequest(updated.Request)
 	providerID := current.ProviderID
-	token := op.ExecutionToken
+	token := updated.ExecutionToken
 	s.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(req.TimeoutMS)*time.Millisecond)
@@ -432,25 +492,30 @@ func (s *Service) execute(operationID string) {
 	if !ok || op.State != model.OperationRunning {
 		return
 	}
-	op.Revision++
-	op.UpdatedAt = s.now().UTC()
+	updated = model.CloneOperation(*op)
+	updated.Revision++
+	updated.UpdatedAt = s.now().UTC()
 	if err != nil {
-		op.State = model.OperationOutcomeUnknown
-		op.Error = model.NewError(model.CodeOutcomeUnknown, "command outcome is unknown")
+		updated.State = model.OperationOutcomeUnknown
+		updated.Error = model.NewError(model.CodeOutcomeUnknown, "command outcome is unknown")
+	} else {
+		exitCode := result.ExitCode
+		updated.ExitCode = &exitCode
+		updated.Stdout = result.Stdout
+		updated.Stderr = result.Stderr
+		updated.Truncated = result.Truncated
+		updated.StopEvidence = "process_exit"
+		if exitCode == 0 {
+			updated.State = model.OperationSucceeded
+		} else {
+			updated.State = model.OperationFailed
+			updated.Error = model.NewError(model.CodeExecutionFailed, "command exited with code %d", exitCode)
+		}
+	}
+	if err := s.durableSave(context.Background(), store.Snapshot{Operations: []model.Operation{updated}}); err != nil {
 		return
 	}
-	exitCode := result.ExitCode
-	op.ExitCode = &exitCode
-	op.Stdout = result.Stdout
-	op.Stderr = result.Stderr
-	op.Truncated = result.Truncated
-	op.StopEvidence = "process_exit"
-	if exitCode == 0 {
-		op.State = model.OperationSucceeded
-	} else {
-		op.State = model.OperationFailed
-		op.Error = model.NewError(model.CodeExecutionFailed, "command exited with code %d", exitCode)
-	}
+	*op = updated
 }
 
 func (s *Service) sandboxForLocked(p model.Principal, sandboxID string) (*model.Sandbox, error) {

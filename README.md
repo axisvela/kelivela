@@ -16,9 +16,10 @@ Tests use an in-memory store and a deterministic, non-isolating test provider.
 `backend/facade` is the Go integration boundary for the enterprise repository.
 
 A PostgreSQL schema and durable store round-trip foundation now exist under
-`backend/migrations` and `backend/internal/store`. Startup recovery can load a
-snapshot and conservatively mark transient sandbox/operation state unknown, but
-live state changes are not yet write-through. Not implemented: production binary,
+`backend/migrations` and `backend/internal/store`. Startup recovery loads a
+snapshot and conservatively marks transient state unknown. Create, submit,
+close, cancel, execution, and expiry persist before publishing success; a
+failed write returns an error without publishing the transition. Not implemented: production binary,
 production scheduler wiring, durable service recovery, files,
 high-volume/multi-instance stress, real provider adapters, SDKs, or release
 artifacts. The public contract in `kelivela-open` remains draft. It is

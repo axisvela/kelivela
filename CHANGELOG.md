@@ -4,7 +4,10 @@
 
 - Add the PostgreSQL schema, durable snapshot store, and local/CI round-trip
   tests. Add startup recovery that loads a snapshot and marks transient state
-  unknown without provider side effects. Live write-through is not wired yet.
+  unknown without provider side effects.
+- Persist create, submit, close, cancel, execution, and expiry transitions
+  before publishing success. Persistence failures return an error and do not
+  publish the transition; tests cover each path.
 - Move the Go module to `backend/`, reserve `frontend/`, and add
   `backend/facade` as the stable Go boundary for enterprise composition.
 - Add cancellation, provider stop confirmation, unknown-on-unconfirmed-stop,

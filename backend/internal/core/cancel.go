@@ -47,23 +47,48 @@ func (s *Service) Cancel(ctx context.Context, p model.Principal, operationID, ke
 		s.mu.Unlock()
 		return model.Operation{}, model.NewError(model.CodeNotFound, "operation not found")
 	}
+	record := store.IdempotencyRecord{Digest: digest, ResourceKind: "operation", ResourceID: op.ID}
+	scoped, err := scopedIdempotency(keyID, record, s.now().UTC())
+	if err != nil {
+		s.mu.Unlock()
+		return model.Operation{}, err
+	}
 	if op.State != model.OperationRunning {
-		s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "operation", ResourceID: op.ID}
-		if op.State == model.OperationQueued {
-			op.State = model.OperationCanceled
-			op.StopEvidence = "not_started"
-			op.Revision++
-			op.UpdatedAt = s.now().UTC()
+		updated := model.CloneOperation(*op)
+		if updated.State == model.OperationQueued {
+			updated.State = model.OperationCanceled
+			updated.StopEvidence = "not_started"
+			updated.Revision++
+			updated.UpdatedAt = s.now().UTC()
 		}
-		out := model.CloneOperation(*op)
+		snapshot := store.Snapshot{Idempotency: []store.Idempotency{scoped}}
+		if updated.State == model.OperationCanceled {
+			snapshot.Operations = []model.Operation{updated}
+		}
+		if err := s.durableSave(ctx, snapshot); err != nil {
+			s.mu.Unlock()
+			return model.Operation{}, err
+		}
+		*op = updated
+		s.store.Idempotency[keyID] = record
+		out := model.CloneOperation(updated)
 		s.mu.Unlock()
 		return out, nil
 	}
-	op.State = model.OperationCancelRequested
-	op.Revision++
-	op.UpdatedAt = s.now().UTC()
-	s.store.Idempotency[keyID] = store.IdempotencyRecord{Digest: digest, ResourceKind: "operation", ResourceID: op.ID}
-	sandboxID, providerID, token := op.SandboxID, current.ProviderID, op.ExecutionToken
+
+	updated := model.CloneOperation(*op)
+	updated.State = model.OperationCancelRequested
+	updated.Revision++
+	updated.UpdatedAt = s.now().UTC()
+	if err := s.durableSave(ctx, store.Snapshot{
+		Operations: []model.Operation{updated}, Idempotency: []store.Idempotency{scoped},
+	}); err != nil {
+		s.mu.Unlock()
+		return model.Operation{}, err
+	}
+	*op = updated
+	s.store.Idempotency[keyID] = record
+	sandboxID, providerID, token := updated.SandboxID, current.ProviderID, updated.ExecutionToken
 	s.mu.Unlock()
 
 	result, stopErr := s.provider.Stop(ctx, provider.StopRequest{
@@ -80,18 +105,23 @@ func (s *Service) Cancel(ctx context.Context, p model.Principal, operationID, ke
 		}
 		return model.Operation{}, model.NewError(model.CodeConflict, "operation is no longer available")
 	}
-	op.Revision++
-	op.UpdatedAt = s.now().UTC()
+	updated = model.CloneOperation(*op)
+	updated.Revision++
+	updated.UpdatedAt = s.now().UTC()
 	if stopErr != nil || !result.Confirmed {
-		op.State = model.OperationOutcomeUnknown
-		op.Error = model.NewError(model.CodeOutcomeUnknown, "stop was not confirmed")
-		return model.CloneOperation(*op), nil
+		updated.State = model.OperationOutcomeUnknown
+		updated.Error = model.NewError(model.CodeOutcomeUnknown, "stop was not confirmed")
+	} else {
+		updated.State = model.OperationCanceled
+		updated.Error = nil
+		updated.StopEvidence = result.Evidence
+		if updated.StopEvidence == "" {
+			updated.StopEvidence = "provider_confirmed"
+		}
 	}
-	op.State = model.OperationCanceled
-	op.Error = nil
-	op.StopEvidence = result.Evidence
-	if op.StopEvidence == "" {
-		op.StopEvidence = "provider_confirmed"
+	if err := s.durableSave(ctx, store.Snapshot{Operations: []model.Operation{updated}}); err != nil {
+		return model.Operation{}, err
 	}
-	return model.CloneOperation(*op), nil
+	*op = updated
+	return model.CloneOperation(updated), nil
 }
