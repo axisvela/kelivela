@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/axisvela/kelivela/backend/internal/devprovider"
 	"github.com/axisvela/kelivela/backend/internal/model"
-	"github.com/axisvela/kelivela/backend/internal/testprovider"
 )
 
-func newDurableTest(t *testing.T) (*Service, *testprovider.Reference, *memoryBackend) {
+func newDurableTest(t *testing.T) (*Service, *devprovider.Reference, *memoryBackend) {
 	t.Helper()
-	ref := &testprovider.Reference{}
+	ref := &devprovider.Reference{}
 	backend := &memoryBackend{}
 	service, err := NewWithBackend(context.Background(), ref, referenceTemplates(), backend)
 	if err != nil {

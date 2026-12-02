@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/axisvela/kelivela/backend/internal/devprovider"
 	"github.com/axisvela/kelivela/backend/internal/model"
 	"github.com/axisvela/kelivela/backend/internal/store"
-	"github.com/axisvela/kelivela/backend/internal/testprovider"
 )
 
 type memoryBackend struct {
@@ -98,7 +98,7 @@ func cloneSnapshot(snapshot store.Snapshot) store.Snapshot {
 
 func TestRecoveryMarksTransientStateUnknown(t *testing.T) {
 	now := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
-	ref := &testprovider.Reference{}
+	ref := &devprovider.Reference{}
 	backend := &memoryBackend{snapshot: store.Snapshot{
 		Sandboxes: []model.Sandbox{
 			{ID: "sbx_ready", State: model.SandboxReady, Revision: 1, Owner: principal, CreatedAt: now},
@@ -161,7 +161,7 @@ func TestRecoveryMarksTransientStateUnknown(t *testing.T) {
 }
 
 func TestRecoveryLoadFailure(t *testing.T) {
-	_, err := NewWithBackend(context.Background(), &testprovider.Reference{}, nil, &memoryBackend{loadErr: errors.New("db down")})
+	_, err := NewWithBackend(context.Background(), &devprovider.Reference{}, nil, &memoryBackend{loadErr: errors.New("db down")})
 	if err == nil {
 		t.Fatal("expected load failure")
 	}

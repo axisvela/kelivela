@@ -1,0 +1,85 @@
+package config
+
+import (
+	"testing"
+
+	"github.com/axisvela/kelivela/backend/internal/model"
+)
+
+func env(values map[string]string) func(string) string {
+	return func(key string) string { return values[key] }
+}
+
+func validEnv() map[string]string {
+	return map[string]string{
+		"KELIVELA_DATABASE_URL": "postgres://example/db",
+		"KELIVELA_PROVIDER":     "reference",
+		"KELIVELA_DEV":          "1",
+		"KELIVELA_AUTH_TOKENS":  "token-a=tenant:alice",
+	}
+}
+
+func TestLoadValidDevConfig(t *testing.T) {
+	cfg, err := Load(env(validEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ListenAddr != defaultListenAddr || cfg.Provider != "reference" || !cfg.Dev {
+		t.Fatalf("config = %#v", cfg)
+	}
+	if cfg.Auth["token-a"] != (model.Principal{Tenant: "tenant", Subject: "alice"}) {
+		t.Fatalf("auth = %#v", cfg.Auth)
+	}
+}
+
+func TestLoadRejectsMissingDatabase(t *testing.T) {
+	values := validEnv()
+	delete(values, "KELIVELA_DATABASE_URL")
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected missing database error")
+	}
+}
+
+func TestLoadRejectsReferenceOutsideDev(t *testing.T) {
+	values := validEnv()
+	delete(values, "KELIVELA_DEV")
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected dev guard error")
+	}
+}
+
+func TestLoadRejectsUnknownProvider(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "unknown"
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected provider error")
+	}
+}
+
+func TestLoadRejectsMissingAuth(t *testing.T) {
+	values := validEnv()
+	delete(values, "KELIVELA_AUTH_TOKENS")
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected auth error")
+	}
+}
+
+func TestLoadRejectsMalformedAuth(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_AUTH_TOKENS"] = "token-without-structure"
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected auth parse error")
+	}
+}
+
+func TestLoadMultipleTokens(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_AUTH_TOKENS"] = "a=tenant:alice,b=tenant:bob"
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Auth) != 2 || cfg.Auth["b"].Subject != "bob" {
+		t.Fatalf("auth = %#v", cfg.Auth)
+	}
+}

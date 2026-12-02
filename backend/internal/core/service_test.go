@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/axisvela/kelivela/backend/internal/devprovider"
 	"github.com/axisvela/kelivela/backend/internal/model"
-	"github.com/axisvela/kelivela/backend/internal/testprovider"
 )
 
 var principal = model.Principal{Tenant: "tenant", Subject: "alice"}
 
-func newService(t *testing.T) (*Service, *testprovider.Reference) {
+func newService(t *testing.T) (*Service, *devprovider.Reference) {
 	t.Helper()
-	ref := &testprovider.Reference{}
+	ref := &devprovider.Reference{}
 	service := New(ref, []model.Template{{
 		ID: "reference", Version: "1",
 		Controls: model.Controls{Network: "deny", Isolation: "none"},

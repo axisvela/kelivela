@@ -22,10 +22,12 @@ snapshot and conservatively marks transient state unknown. Create, submit,
 close, cancel, execution, and expiry persist before publishing success; a
 failed write returns an error without publishing the transition. A restart test
 covers provider success followed by terminal-result write failure, recovering
-unknown without re-execution. Not implemented:
-production binary, production scheduler wiring, real process-restart fault
-injection, files, high-volume/multi-instance stress, real provider adapters,
-SDKs, or release artifacts. The public contract in `kelivela-open` remains
+unknown without re-execution. A `backend/cmd/kelivela` entrypoint exists and
+fails closed without PostgreSQL/provider/auth configuration, but the only
+provider is an explicitly development-only reference adapter. Not implemented:
+production provider adapter, production scheduler wiring, real process-restart
+fault injection, files, high-volume/multi-instance stress, SDKs, or release
+artifacts. The public contract in `kelivela-open` remains
 draft. It is licensed under AGPL-3.0-only.
 
 ## Scope
@@ -71,11 +73,31 @@ go build ./...
 The tests exercise `internal/api` over HTTP with `httptest` and cover
 idempotent create/submit/close, cross-target conflicts, ownership isolation,
 capability denial, close rejection for unresolved operations, unknown
-execution, and nonzero exit results. The test provider does not provide
+execution, and nonzero exit results. The development provider does not provide
 isolation or a production runtime.
 
-There is no `backend/cmd/kelivela` server yet. Adding one requires PostgreSQL,
-authentication, provider configuration and fail-closed startup from S2.
+Apply migrations explicitly; the binary does not auto-run them:
+
+```sh
+psql "$KELIVELA_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_init.up.sql
+go build -o build/kelivela ./cmd/kelivela
+./build/kelivela version
+```
+
+Development-only serving requires all of:
+
+```sh
+KELIVELA_DATABASE_URL=postgres://...
+KELIVELA_PROVIDER=reference
+KELIVELA_DEV=1
+KELIVELA_AUTH_TOKENS=token=tenant:subject
+KELIVELA_LISTEN_ADDR=127.0.0.1:8080
+./build/kelivela serve
+```
+
+`KELIVELA_PROVIDER=reference` is rejected without `KELIVELA_DEV=1`. Do not use
+the reference provider for untrusted work or production; it provides no
+isolation guarantee. No production provider adapter is implemented yet.
 
 ## Repository Model
 

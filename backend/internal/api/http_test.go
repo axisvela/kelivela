@@ -10,19 +10,19 @@ import (
 	"time"
 
 	"github.com/axisvela/kelivela/backend/internal/core"
+	"github.com/axisvela/kelivela/backend/internal/devprovider"
 	"github.com/axisvela/kelivela/backend/internal/model"
-	"github.com/axisvela/kelivela/backend/internal/testprovider"
 )
 
 type fixture struct {
 	server   *httptest.Server
-	provider *testprovider.Reference
+	provider *devprovider.Reference
 	service  *core.Service
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	ref := &testprovider.Reference{}
+	ref := &devprovider.Reference{}
 	service := core.New(ref, []model.Template{{
 		ID:      "reference",
 		Version: "1",

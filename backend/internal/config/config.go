@@ -1,0 +1,77 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/axisvela/kelivela/backend/internal/model"
+)
+
+const defaultListenAddr = "127.0.0.1:8080"
+
+type Config struct {
+	ListenAddr  string
+	DatabaseURL string
+	Provider    string
+	Dev         bool
+	Auth        map[string]model.Principal
+}
+
+func Load(getenv func(string) string) (Config, error) {
+	cfg := Config{
+		ListenAddr:  strings.TrimSpace(getenv("KELIVELA_LISTEN_ADDR")),
+		DatabaseURL: strings.TrimSpace(getenv("KELIVELA_DATABASE_URL")),
+		Provider:    strings.TrimSpace(getenv("KELIVELA_PROVIDER")),
+		Dev:         getenv("KELIVELA_DEV") == "1",
+	}
+	if cfg.ListenAddr == "" {
+		cfg.ListenAddr = defaultListenAddr
+	}
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("KELIVELA_DATABASE_URL is required")
+	}
+	if cfg.Provider == "" {
+		return Config{}, errors.New("KELIVELA_PROVIDER is required")
+	}
+	if cfg.Provider != "reference" {
+		return Config{}, fmt.Errorf("unsupported provider %q", cfg.Provider)
+	}
+	if !cfg.Dev {
+		return Config{}, errors.New("reference provider requires KELIVELA_DEV=1")
+	}
+	auth, err := parseAuth(getenv("KELIVELA_AUTH_TOKENS"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Auth = auth
+	return cfg, nil
+}
+
+func parseAuth(raw string) (map[string]model.Principal, error) {
+	entries := strings.Split(raw, ",")
+	out := make(map[string]model.Principal, len(entries))
+	for _, entry := range entries {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		token, identity, ok := strings.Cut(entry, "=")
+		if !ok || strings.TrimSpace(token) == "" {
+			return nil, errors.New("invalid auth token entry")
+		}
+		tenant, subject, ok := strings.Cut(identity, ":")
+		tenant, subject = strings.TrimSpace(tenant), strings.TrimSpace(subject)
+		if !ok || tenant == "" || subject == "" {
+			return nil, errors.New("auth identity must be tenant:subject")
+		}
+		if _, exists := out[token]; exists {
+			return nil, errors.New("duplicate auth token")
+		}
+		out[token] = model.Principal{Tenant: tenant, Subject: subject}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("KELIVELA_AUTH_TOKENS is required")
+	}
+	return out, nil
+}

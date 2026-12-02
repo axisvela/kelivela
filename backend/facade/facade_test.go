@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/axisvela/kelivela/backend/facade"
-	"github.com/axisvela/kelivela/backend/internal/testprovider"
+	"github.com/axisvela/kelivela/backend/internal/devprovider"
 )
 
 func TestFacadeSmoke(t *testing.T) {
-	ref := &testprovider.Reference{}
+	ref := &devprovider.Reference{}
 	service := facade.New(ref, []facade.Template{{
 		ID:       "reference",
 		Version:  "1",

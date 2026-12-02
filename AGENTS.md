@@ -15,6 +15,8 @@ a durable backend is configured; the memory-only test path has no durability.
 
 - Keep the base service independently runnable without the enterprise repository.
 - Keep backend code under `backend/`; the Go module is `github.com/axisvela/kelivela/backend`.
+- `KELIVELA_PROVIDER=reference` is development-only and must require an explicit
+  dev flag. Never enable it for untrusted work or production.
 - Expose stable Go integration only through `backend/facade`; EE must not import `internal/`.
 - Own provider adapters and provider credentials in this service, not in SDKs.
 - Never let model output select provider endpoints, credentials, templates,
@@ -31,7 +33,8 @@ a durable backend is configured; the memory-only test path has no durability.
 ## Validation
 
 From `backend/`, run `go test ./... -count=1`, `go test -race ./... -count=1`,
-`go vet ./...` and `go build ./...`. PostgreSQL integration tests run only when
+`go vet ./...`, `go build ./...` and `go run ./cmd/kelivela version`.
+PostgreSQL integration tests run only when
 `KELIVELA_TEST_DATABASE_URL` is set; otherwise they skip. CI runs them against
 PostgreSQL 17. Add focused tests with every
 exported interface, lifecycle transition, persistence path and provider
