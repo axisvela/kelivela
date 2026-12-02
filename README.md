@@ -24,8 +24,8 @@ failed write returns an error without publishing the transition. A restart test
 covers provider success followed by terminal-result write failure, recovering
 unknown without re-execution. A `backend/cmd/kelivela` entrypoint exists and
 fails closed without PostgreSQL/provider/auth configuration. It has a
-development-only reference provider plus offline-tested OpenSandbox and
-CubeSandbox adapters; no live provider acceptance is claimed. Not implemented: live provider
+development-only reference provider plus offline-tested OpenSandbox,
+CubeSandbox, and Daytona adapters; no live provider acceptance is claimed. Not implemented: live provider
 acceptance, production scheduler wiring, real process-restart fault injection,
 file durability outside the provider, high-volume/multi-instance stress, SDKs,
 or release artifacts. The public contract in `kelivela-open` remains draft. It
@@ -114,6 +114,11 @@ credentials or compatibility are claimed.
 The CubeSandbox adapter is selected with `KELIVELA_PROVIDER=cubesandbox` and
 requires `KELIVELA_CUBESANDBOX_API_URL` and `KELIVELA_CUBESANDBOX_TEMPLATE_ID`;
 `KELIVELA_CUBESANDBOX_API_KEY` is optional. It is offline-tested only.
+
+The Daytona adapter is selected with `KELIVELA_PROVIDER=daytona` and requires
+`KELIVELA_DAYTONA_API_KEY` and `KELIVELA_DAYTONA_IMAGE`. Optional settings are
+`KELIVELA_DAYTONA_API_URL`, `KELIVELA_DAYTONA_TARGET`, and
+`KELIVELA_DAYTONA_ORGANIZATION`. It is offline-tested only.
 
 ## Repository Model
 

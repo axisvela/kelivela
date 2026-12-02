@@ -27,6 +27,12 @@ type Config struct {
 	CubeSandboxAPIURL     string
 	CubeSandboxAPIKey     string
 	CubeSandboxTemplateID string
+
+	DaytonaAPIKey       string
+	DaytonaAPIURL       string
+	DaytonaTarget       string
+	DaytonaOrganization string
+	DaytonaImage        string
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -46,6 +52,12 @@ func Load(getenv func(string) string) (Config, error) {
 		CubeSandboxAPIURL:     strings.TrimSpace(getenv("KELIVELA_CUBESANDBOX_API_URL")),
 		CubeSandboxAPIKey:     strings.TrimSpace(getenv("KELIVELA_CUBESANDBOX_API_KEY")),
 		CubeSandboxTemplateID: strings.TrimSpace(getenv("KELIVELA_CUBESANDBOX_TEMPLATE_ID")),
+
+		DaytonaAPIKey:       strings.TrimSpace(getenv("KELIVELA_DAYTONA_API_KEY")),
+		DaytonaAPIURL:       strings.TrimSpace(getenv("KELIVELA_DAYTONA_API_URL")),
+		DaytonaTarget:       strings.TrimSpace(getenv("KELIVELA_DAYTONA_TARGET")),
+		DaytonaOrganization: strings.TrimSpace(getenv("KELIVELA_DAYTONA_ORGANIZATION")),
+		DaytonaImage:        strings.TrimSpace(getenv("KELIVELA_DAYTONA_IMAGE")),
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = defaultListenAddr
@@ -60,6 +72,13 @@ func Load(getenv func(string) string) (Config, error) {
 	case "reference":
 		if !cfg.Dev {
 			return Config{}, errors.New("reference provider requires KELIVELA_DEV=1")
+		}
+	case "daytona":
+		if cfg.DaytonaAPIKey == "" {
+			return Config{}, errors.New("KELIVELA_DAYTONA_API_KEY is required")
+		}
+		if cfg.DaytonaImage == "" {
+			return Config{}, errors.New("KELIVELA_DAYTONA_IMAGE is required")
 		}
 	case "cubesandbox":
 		if cfg.CubeSandboxAPIURL == "" {

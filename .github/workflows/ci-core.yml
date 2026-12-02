@@ -46,7 +46,7 @@ jobs:
           grep -q 'Version 3' LICENSE
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.25.0"
+          go-version: "1.26.11"
       - name: Test
         working-directory: backend
         run: go test ./... -count=1 -timeout=120s

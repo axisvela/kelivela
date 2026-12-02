@@ -129,3 +129,26 @@ func TestLoadCubeSandboxRequiresURLAndTemplate(t *testing.T) {
 		t.Fatal("expected missing cube settings error")
 	}
 }
+
+func TestLoadDaytonaProvider(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "daytona"
+	values["KELIVELA_DAYTONA_API_KEY"] = "key"
+	values["KELIVELA_DAYTONA_IMAGE"] = "image"
+	delete(values, "KELIVELA_DEV")
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DaytonaImage != "image" {
+		t.Fatalf("config = %#v", cfg)
+	}
+}
+
+func TestLoadDaytonaRequiresKeyAndImage(t *testing.T) {
+	values := validEnv()
+	values["KELIVELA_PROVIDER"] = "daytona"
+	if _, err := Load(env(values)); err == nil {
+		t.Fatal("expected missing daytona settings error")
+	}
+}

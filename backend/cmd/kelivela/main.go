@@ -19,6 +19,7 @@ import (
 	"github.com/axisvela/kelivela/backend/internal/model"
 	"github.com/axisvela/kelivela/backend/internal/provider"
 	"github.com/axisvela/kelivela/backend/internal/provider/cubesandbox"
+	"github.com/axisvela/kelivela/backend/internal/provider/daytona"
 	"github.com/axisvela/kelivela/backend/internal/provider/opensandbox"
 	"github.com/axisvela/kelivela/backend/internal/store"
 	"github.com/axisvela/kelivela/backend/migrations"
@@ -102,6 +103,24 @@ func serve() error {
 		backend = adapter
 		templates = []model.Template{{
 			ID: "opensandbox", Version: "1",
+			Controls: model.Controls{Network: "allow", Isolation: "container"},
+			Capabilities: map[string]bool{
+				"files.read": true, "files.write": true, "commands.execute": true,
+			},
+			Limits: model.Limits{MaxFileBytes: 4 << 20, MaxOutputBytes: 1 << 20, CommandTimeoutMS: 30000},
+		}}
+	case "daytona":
+		adapter, err := daytona.New(daytona.Config{
+			APIKey: cfg.DaytonaAPIKey, APIURL: cfg.DaytonaAPIURL, Target: cfg.DaytonaTarget,
+			Organization: cfg.DaytonaOrganization, DefaultImage: cfg.DaytonaImage,
+			Controls: model.Controls{Network: "allow", Isolation: "container"},
+		})
+		if err != nil {
+			return err
+		}
+		backend = adapter
+		templates = []model.Template{{
+			ID: "daytona", Version: "1",
 			Controls: model.Controls{Network: "allow", Isolation: "container"},
 			Capabilities: map[string]bool{
 				"files.read": true, "files.write": true, "commands.execute": true,
