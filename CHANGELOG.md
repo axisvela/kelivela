@@ -18,6 +18,9 @@
   fake-SDK tests; no live provider acceptance.
 - Add an E2B provider adapter with offline HTTP/envd tests; no live provider
   acceptance.
+- Normalize E2B listing entries to relative immediate children, use the
+  documented sandbox delete endpoint, and confirm not-found destruction before
+  reporting success.
 - Add the `kelivela` binary with `version` and `serve`, explicit configuration,
   PostgreSQL startup, graceful shutdown and a development-only reference
   provider guarded by `KELIVELA_DEV=1`. No production provider is implemented.

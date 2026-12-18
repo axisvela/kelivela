@@ -97,11 +97,17 @@ func (p *Provider) Create(ctx context.Context, req provider.CreateRequest) (prov
 }
 
 func (p *Provider) Destroy(ctx context.Context, req provider.DestroyRequest) error {
-	err := p.platform(ctx, http.MethodDelete, "/v2/sandboxes/"+url.PathEscape(req.ProviderID), nil, nil)
-	if errors.Is(err, provider.ErrNotFound) {
-		return nil
+	endpoint := "/sandboxes/" + url.PathEscape(req.ProviderID)
+	err := p.platform(ctx, http.MethodDelete, endpoint, nil, nil)
+	if !errors.Is(err, provider.ErrNotFound) {
+		return err
 	}
-	return err
+	if err := p.platform(ctx, http.MethodGet, endpoint, nil, nil); err == nil {
+		return errors.New("e2b: destroy reported not found but sandbox still exists")
+	} else if !errors.Is(err, provider.ErrNotFound) {
+		return fmt.Errorf("e2b: confirm sandbox deletion: %w", err)
+	}
+	return nil
 }
 
 func (p *Provider) Execute(ctx context.Context, req provider.ExecRequest) (provider.ExecResult, error) {
@@ -216,6 +222,9 @@ func (p *Provider) DeleteFile(ctx context.Context, providerID, target string, re
 	}
 	if recursive {
 		entries, err := p.listEntries(ctx, providerID, token, target)
+		if err != nil && errors.Is(err, errUnsafeListing) {
+			return false, err
+		}
 		if err == nil {
 			for _, entry := range entries {
 				if _, err := p.deleteWithToken(ctx, providerID, token, entry.Path, entry.IsDir); err != nil && !errors.Is(err, provider.ErrNotFound) {
@@ -230,6 +239,9 @@ func (p *Provider) DeleteFile(ctx context.Context, providerID, target string, re
 func (p *Provider) deleteWithToken(ctx context.Context, providerID, token, target string, recursive bool) (bool, error) {
 	if recursive {
 		entries, err := p.listEntries(ctx, providerID, token, target)
+		if err != nil && errors.Is(err, errUnsafeListing) {
+			return false, err
+		}
 		if err == nil {
 			for _, entry := range entries {
 				if _, err := p.deleteWithToken(ctx, providerID, token, entry.Path, entry.IsDir); err != nil && !errors.Is(err, provider.ErrNotFound) {
@@ -248,22 +260,24 @@ func (p *Provider) deleteWithToken(ctx context.Context, providerID, token, targe
 }
 
 func (p *Provider) listEntries(ctx context.Context, providerID, token, target string) ([]model.FileEntry, error) {
+	root, err := normalizeListRoot(target)
+	if err != nil {
+		return nil, err
+	}
+	lookup := root
+	if lookup == "" {
+		lookup = "."
+	}
 	var response struct {
 		Entries []entryInfo `json:"entries"`
 	}
-	if err := p.envdJSON(ctx, providerID, token, "/filesystem.Filesystem/ListDir", map[string]any{"path": target, "depth": 1}, &response); err != nil {
+	if err := p.envdJSON(ctx, providerID, token, "/filesystem.Filesystem/ListDir", map[string]any{"path": lookup, "depth": 1}, &response); err != nil {
 		return nil, err
 	}
 	if len(response.Entries) > 1000 {
 		return nil, provider.ErrNotSupported
 	}
-	out := make([]model.FileEntry, 0, len(response.Entries))
-	for _, item := range response.Entries {
-		out = append(out, model.FileEntry{
-			Path: item.Path, Name: item.Name, IsDir: item.IsDir(), Size: item.SizeValue(),
-		})
-	}
-	return out, nil
+	return normalizeListEntries(root, response.Entries)
 }
 
 func (p *Provider) connect(ctx context.Context, providerID string) (string, error) {

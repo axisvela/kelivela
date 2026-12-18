@@ -40,8 +40,10 @@ func testServer(t *testing.T) *httptest.Server {
 			_ = json.NewEncoder(w).Encode(map[string]string{
 				"sandboxID": "e2b-1", "envdAccessToken": "token",
 			})
-		case r.Method == http.MethodDelete && r.URL.Path == "/v2/sandboxes/e2b-1":
+		case r.Method == http.MethodDelete && r.URL.Path == "/sandboxes/e2b-1":
 			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodGet && r.URL.Path == "/sandboxes/e2b-1":
+			http.NotFound(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == "/process.Process/Start":
 			_, _ = w.Write(responseFrame(t, 0, map[string]any{
 				"event": map[string]any{"data": map[string]string{"stdout": "b2s="}},
